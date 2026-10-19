@@ -1,0 +1,3 @@
+0a0ce7cba7facc38fd87ac3d80f07e261df54c80c157e56fdfc4aa1aecda0d30  Yreader-0.1.56-win-x64-setup.exe
+3047e259825a471caa2ab5bfd678cac7eb37f9466b2d230485662ee3291f74cc  Yreader-0.1.56-win-x64-portable.zip
+98d96971d046a9cc15d9315ce904da0c91d5e31f55394c2b1dbe853f1016a4da  Yreader-0.1.56-release-checks.json
