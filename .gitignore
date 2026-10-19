@@ -1,0 +1,24 @@
+.vs/
+.idea/
+.tools/
+.packages/
+.dotnet-home/
+bin/
+obj/
+artifacts/
+Data/
+*.user
+*.suo
+*.nupkg
+*.snupkg
+tools/FontModelValidation/fonts/*.ttf
+tools/FontIdValidation/upstream/model.safetensors
+tools/FontIdValidation/__pycache__/
+tools/FontIdValidation/upstream/__pycache__/
+
+# Large resources and local output are distributed separately.
+/output/
+/TestResults/
+models/**/*.onnx
+models/**/*.f32
+tools/**/upstream/*.safetensors

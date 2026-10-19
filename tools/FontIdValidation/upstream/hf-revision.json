@@ -1,0 +1,90 @@
+{
+  "_id": "6a7023eb24021628a593ae42",
+  "id": "issai/FontID",
+  "private": false,
+  "library_name": "pytorch",
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "fontid",
+    "font-recognition",
+    "siglip2",
+    "multi-task",
+    "custom_code",
+    "dataset:issai/DataFontID",
+    "dataset:issai/Wild1024",
+    "base_model:google/siglip2-base-patch16-naflex",
+    "base_model:finetune:google/siglip2-base-patch16-naflex",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "downloads": 40,
+  "likes": 0,
+  "modelId": "issai/FontID",
+  "author": "issai",
+  "sha": "bd6f54235e84e3b06a829158fa6fad829a74233d",
+  "lastModified": "2026-08-03T05:18:07Z",
+  "gated": false,
+  "disabled": false,
+  "model-index": null,
+  "config": {
+    "model_type": "fontid",
+    "architectures": [
+      "FontIDModel"
+    ],
+    "auto_map": {
+      "AutoModel": "modeling_fontid.FontIDModel"
+    }
+  },
+  "cardData": {
+    "license": "apache-2.0",
+    "library_name": "pytorch",
+    "tags": [
+      "font-recognition",
+      "siglip2",
+      "multi-task"
+    ],
+    "base_model": "google/siglip2-base-patch16-naflex",
+    "models": [
+      "google/siglip2-base-patch16-naflex"
+    ],
+    "datasets": [
+      "issai/DataFontID",
+      "issai/Wild1024"
+    ]
+  },
+  "siblings": [
+    {
+      "rfilename": ".gitattributes"
+    },
+    {
+      "rfilename": "README.md"
+    },
+    {
+      "rfilename": "class_mappings.json"
+    },
+    {
+      "rfilename": "config.json"
+    },
+    {
+      "rfilename": "model.safetensors"
+    },
+    {
+      "rfilename": "modeling_fontid.py"
+    },
+    {
+      "rfilename": "preprocessor_config.json"
+    }
+  ],
+  "spaces": [
+    "ShamsKhan404/PDF-Editor"
+  ],
+  "createdAt": "2026-08-03T05:15:23Z",
+  "safetensors": {
+    "parameters": {
+      "F32": 94588314
+    },
+    "total": 94588314
+  },
+  "usedStorage": 378378992
+}

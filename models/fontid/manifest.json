@@ -1,0 +1,56 @@
+{
+  "Model": "issai/FontID",
+  "Revision": "bd6f54235e84e3b06a829158fa6fad829a74233d",
+  "Source": "https://huggingface.co/issai/FontID/tree/bd6f54235e84e3b06a829158fa6fad829a74233d",
+  "OriginalSafetensorsSha256": "A81DB31D69D9B7779EB40EDD83E79368BA5BA670DFF7D4FCD991F9598AD49625",
+  "DerivedOnnx": true,
+  "License": "Apache-2.0 (official model card)",
+  "CpuRuntime": "Microsoft.ML.OnnxRuntime 1.24.4",
+  "Files": [
+    {
+      "File": "class_mappings.json",
+      "Bytes": 3398,
+      "Sha256": "AFE4810E5BD2DCA533124B443773BDA964C8A193DF528D7169DB83755765469D"
+    },
+    {
+      "File": "config.json",
+      "Bytes": 2454,
+      "Sha256": "20A9EDEB6BF51CA18DCBD911909A6EC2F817991F8F15CD275686EEC236A5EF0B"
+    },
+    {
+      "File": "labels.json",
+      "Bytes": 13412,
+      "Sha256": "7C3CE2C2E0F2BEBB1DF47B6199EA1653705F5530313F82ADED14BC5770FE277C"
+    },
+    {
+      "File": "LICENSE.txt",
+      "Bytes": 11358,
+      "Sha256": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30"
+    },
+    {
+      "File": "model.onnx",
+      "Bytes": 376032096,
+      "Sha256": "7F7D61DAB5C325DB799E7314870148F1D829C9DFB3762B887C790A1C74C13D95"
+    },
+    {
+      "File": "positions.f32",
+      "Bytes": 786432,
+      "Sha256": "3D937641B24BFC95EB7DFAAFBD3E768186468639ED52AA7170B6A485118712ED"
+    },
+    {
+      "File": "preprocessor_config.json",
+      "Bytes": 392,
+      "Sha256": "FDB14028418AFCFF00C4F50E1408A3D37FBC2C30FCAFEA3D64F3D56AEBEC794F"
+    },
+    {
+      "File": "PROVENANCE.md",
+      "Bytes": 3269,
+      "Sha256": "66B4E680002A8DC7F07CEB61CCB75848419FF04AD7C406E937446A43C48B3ED1"
+    },
+    {
+      "File": "README.md",
+      "Bytes": 1710,
+      "Sha256": "875F52BE295F305B27C3983EEB7D1C47B4FA0FBD055AA1EAAD3C223480C89AB9"
+    }
+  ]
+}

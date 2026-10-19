@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="Fixtures\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="System.IO" />
+    <ProjectReference Include="..\..\src\Yreader.App\Yreader.App.csproj" />
+    <ProjectReference Include="..\..\src\Yreader.Core\Yreader.Core.csproj" />
+    <ProjectReference Include="..\..\src\Yreader.Infrastructure\Yreader.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,527 @@
+[
+  {
+    "ClassName": "851TegakiZatsu",
+    "FileName": "",
+    "Family": "851TegakiZatsu",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Alexandria",
+    "FileName": "",
+    "Family": "Alexandria",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "AlibabaPuHuiTi",
+    "FileName": "",
+    "Family": "AlibabaPuHuiTi",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Almarai",
+    "FileName": "",
+    "Family": "Almarai",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Amiri",
+    "FileName": "",
+    "Family": "Amiri",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "ArefRuqaa",
+    "FileName": "",
+    "Family": "Aref Ruqaa",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Arial",
+    "FileName": "",
+    "Family": "Arial",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "BIZUDMincho",
+    "FileName": "",
+    "Family": "BIZUDMincho",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "BahijNazanin",
+    "FileName": "",
+    "Family": "BahijNazanin",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "BetinaScript",
+    "FileName": "",
+    "Family": "BetinaScript",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Cairo",
+    "FileName": "",
+    "Family": "Cairo",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "CascadiaCode",
+    "FileName": "",
+    "Family": "Cascadia Code",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "CascadiaMono",
+    "FileName": "",
+    "Family": "Cascadia Mono",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Caveat",
+    "FileName": "",
+    "Family": "Caveat",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Changa",
+    "FileName": "",
+    "Family": "Changa",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "ChironSungHK",
+    "FileName": "",
+    "Family": "ChironSungHK",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "CourierNew",
+    "FileName": "",
+    "Family": "Courier New",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Cousine",
+    "FileName": "",
+    "Family": "Cousine",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "DejaVuSansMono",
+    "FileName": "",
+    "Family": "DejaVuSansMono",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "EBGaramond",
+    "FileName": "",
+    "Family": "EB Garamond",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "ElMessiri",
+    "FileName": "",
+    "Family": "El Messiri",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "FiraSans",
+    "FileName": "",
+    "Family": "Fira Sans",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "HanyiSentyCandy",
+    "FileName": "",
+    "Family": "HanyiSentyCandy",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "HasubiMono",
+    "FileName": "",
+    "Family": "HasubiMono",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Helvetica",
+    "FileName": "",
+    "Family": "Helvetica",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "IBMPlexMono",
+    "FileName": "",
+    "Family": "IBM Plex Mono",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "IBMPlexSans",
+    "FileName": "",
+    "Family": "IBM Plex Sans",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "IBMPlexSansArabic",
+    "FileName": "",
+    "Family": "IBM Plex Sans Arabic",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "IBMPlexSansSC",
+    "FileName": "",
+    "Family": "IBMPlexSansSC",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "IBMPlexSerif",
+    "FileName": "",
+    "Family": "IBM Plex Serif",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Kaiti",
+    "FileName": "",
+    "Family": "KaiTi",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "KawkabMono",
+    "FileName": "",
+    "Family": "KawkabMono",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "KobzarKS",
+    "FileName": "",
+    "Family": "KobzarKS",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Kufam",
+    "FileName": "",
+    "Family": "Kufam",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "LXGWBright",
+    "FileName": "",
+    "Family": "LXGWBright",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Lemonada",
+    "FileName": "",
+    "Family": "Lemonada",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "LeoHand",
+    "FileName": "",
+    "Family": "LeoHand",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "LikeJianJianTi",
+    "FileName": "",
+    "Family": "LikeJianJianTi",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Lora",
+    "FileName": "",
+    "Family": "Lora",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "MaShanZheng",
+    "FileName": "",
+    "Family": "Ma Shan Zheng",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Marhey",
+    "FileName": "",
+    "Family": "Marhey",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "MarkaziText",
+    "FileName": "",
+    "Family": "Markazi Text",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Merriweather",
+    "FileName": "",
+    "Family": "Merriweather",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "MicrosoftYaHei",
+    "FileName": "",
+    "Family": "Microsoft YaHei",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Mirza",
+    "FileName": "",
+    "Family": "Mirza",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Montserrat",
+    "FileName": "",
+    "Family": "Montserrat",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "NotoSansSC",
+    "FileName": "",
+    "Family": "Noto Sans SC",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "NotoSerifSC",
+    "FileName": "",
+    "Family": "Noto Serif SC",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "OpenSans",
+    "FileName": "",
+    "Family": "Open Sans",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "OppoSans",
+    "FileName": "",
+    "Family": "OppoSans",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "PTSans",
+    "FileName": "",
+    "Family": "PT Sans",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "PingFang",
+    "FileName": "",
+    "Family": "PingFang",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "PlaypenSansArabic",
+    "FileName": "",
+    "Family": "PlaypenSansArabic",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "RapierLET",
+    "FileName": "",
+    "Family": "RapierLET",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Roboto",
+    "FileName": "",
+    "Family": "Roboto",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "RobotoMono",
+    "FileName": "",
+    "Family": "Roboto Mono",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Rubik",
+    "FileName": "",
+    "Family": "Rubik",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "STFangsong",
+    "FileName": "",
+    "Family": "STFangsong",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "STXihei",
+    "FileName": "",
+    "Family": "STXihei",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "STXinwei",
+    "FileName": "",
+    "Family": "STXinwei",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "ScheherazadeNew",
+    "FileName": "",
+    "Family": "Scheherazade New",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "SimHei",
+    "FileName": "",
+    "Family": "SimHei",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "SimSun",
+    "FileName": "",
+    "Family": "SimSun",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "SourceHanSansSC",
+    "FileName": "",
+    "Family": "Source Han Sans SC",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "SourceHanSerif",
+    "FileName": "",
+    "Family": "Source Han Serif SC",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Tajawal",
+    "FileName": "",
+    "Family": "Tajawal",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "TimesNewRoman",
+    "FileName": "",
+    "Family": "Times New Roman",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Ubuntu",
+    "FileName": "",
+    "Family": "Ubuntu",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "UbuntuMono",
+    "FileName": "",
+    "Family": "UbuntuMono",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Varzimatn",
+    "FileName": "",
+    "Family": "Varzimatn",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Verdana",
+    "FileName": "",
+    "Family": "Verdana",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "YRDZST",
+    "FileName": "",
+    "Family": "YRDZST",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "ZCOOLQingKeHuangYou",
+    "FileName": "",
+    "Family": "ZCOOL QingKe HuangYou",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "Zain",
+    "FileName": "",
+    "Family": "Zain",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  },
+  {
+    "ClassName": "ZhuqueFangSong",
+    "FileName": "",
+    "Family": "ZhuqueFangSong",
+    "Variant": "family",
+    "MappingSource": "FontID-class_mappings; family-alias"
+  }
+]

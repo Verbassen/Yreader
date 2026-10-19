@@ -1,0 +1,5 @@
+34fb446d9a2e767c575aabeb6df693e34510d54d847e435e2b3a376ee8636dc3  Yreader-0.1.59-win-x64-setup.exe
+520c8a07bc57c69ba924879f6f459da89ebd272485d46ff976cf9b0a3dda076c  Yreader-0.1.59-win-x64-portable.zip
+7db6932370cfe546143667eccd5f7720e49115880de3b2215c170e63584d5070  Yreader-0.1.59-font-model.zip
+34990a9d85f270283ea2ec7cc41ae968fc3ff59e26ace3103f0963c3be61db13  Yreader-0.1.59-development-models.zip
+b319271a7c0f7ae5d2004cd04c6b80d31045d99198c37bbc8f0bb6f0a0c312e4  Yreader-0.1.59-release-checks.json

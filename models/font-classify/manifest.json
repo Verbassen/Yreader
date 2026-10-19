@@ -1,0 +1,35 @@
+{
+  "Model": "storia/font-classify-onnx",
+  "Revision": "86a4e773157cfc4db41844742851385bd5e5d1ca",
+  "Source": "https://huggingface.co/storia/font-classify-onnx/tree/86a4e773157cfc4db41844742851385bd5e5d1ca",
+  "License": "MIT (official model card declaration; no standalone LICENSE in this revision)",
+  "UpstreamCodeRevision": "1b9215934e62909f1e6bbef27c1dd9d1c0c38b30",
+  "CpuRuntime": "Microsoft.ML.OnnxRuntime 1.24.4",
+  "Files": [
+    {
+      "File": "fonts_mapping.yaml",
+      "Bytes": 156261,
+      "Sha256": "54678C2A265DFE68AFEAC5BB8938F084B66A3E413B3E95DD7EDB5F9D4EA706A9"
+    },
+    {
+      "File": "labels.json",
+      "Bytes": 661656,
+      "Sha256": "CDC39386C991854AF75457414BD2F1C2AEE70E7469A56FD87D56703A9A273D85"
+    },
+    {
+      "File": "model_config.yaml",
+      "Bytes": 76406,
+      "Sha256": "EB33DD3ED758879CF555923AE1C5AF08F067995EEE4EBD54D269CFB4ED905F79"
+    },
+    {
+      "File": "model.onnx",
+      "Bytes": 64057660,
+      "Sha256": "44AA3D46804AA55B7841A0EB6DCC9BB72BADD6D01645E5C7448A70525655B7B6"
+    },
+    {
+      "File": "README.md",
+      "Bytes": 166,
+      "Sha256": "0B3C871489F553C780588079AE7511A8FE7FDFEB7C55400D9889E44EE7DB238F"
+    }
+  ]
+}

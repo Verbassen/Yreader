@@ -1,0 +1,46 @@
+{
+  "_id": "65ebd174ccb35ef9827fe483",
+  "id": "storia/font-classify-onnx",
+  "private": false,
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "downloads": 0,
+  "likes": 11,
+  "modelId": "storia/font-classify-onnx",
+  "author": "storia",
+  "sha": "86a4e773157cfc4db41844742851385bd5e5d1ca",
+  "lastModified": "2024-03-09T03:08:54Z",
+  "gated": false,
+  "disabled": false,
+  "model-index": null,
+  "config": {},
+  "cardData": {
+    "license": "mit"
+  },
+  "siblings": [
+    {
+      "rfilename": ".gitattributes"
+    },
+    {
+      "rfilename": "README.md"
+    },
+    {
+      "rfilename": "fonts_mapping.yaml"
+    },
+    {
+      "rfilename": "model.onnx"
+    },
+    {
+      "rfilename": "model_config.yaml"
+    }
+  ],
+  "spaces": [
+    "faizmaula/compro-fastapi",
+    "Filo00/typetrace-font-recognition"
+  ],
+  "createdAt": "2024-03-09T03:03:16Z",
+  "usedStorage": 64057660
+}
