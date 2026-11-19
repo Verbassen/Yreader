@@ -1,0 +1,40 @@
+{
+  "edition": "Yreader Match",
+  "version": "1.3.0",
+  "baseline": "0.1.56",
+  "date": "2026-11-18",
+  "tests": 178,
+  "failed": 0,
+  "warnings": 0,
+  "modelDependencies": false,
+  "personalDataIncluded": false,
+  "ocrMeasurements": [
+    {
+      "zoom": 1.5,
+      "expectedPixels": 54,
+      "measuredPixels": 54,
+      "lineCount": 4,
+      "intervalCount": 3,
+      "deviation": 0
+    },
+    {
+      "zoom": 1,
+      "expectedPixels": 36,
+      "measuredPixels": 36,
+      "lineCount": 4,
+      "intervalCount": 3,
+      "deviation": 0
+    }
+  ],
+  "packages": {
+    "Yreader-Match-1.3.0-win-x64-portable.zip": {
+      "bytes": 78588559,
+      "sha256": "f7a236b538213dce944639ab646eae411ca2f8e38bd42070e1f7289fb2b10360"
+    },
+    "Yreader-Match-1.3.0-win-x64-setup.exe": {
+      "bytes": 56566591,
+      "sha256": "f9a6a2361c949d3d91870b7e6133e060f6d1a6dfbd23f4d1a753c9bd2f28c5fb"
+    }
+  },
+  "limits": "Synthetic OCR and WPF/native-window checks; real external application ghosting and physical mixed-DPI monitor transitions still need manual acceptance."
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Yreader geometric Y mark">
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#17253A"/>
+  <path d="M54 58h42l32 46 32-46h42l-54 78v64h-40v-64z" fill="#648EB5"/>
+  <path d="M92 58h18l18 26-20 29z" fill="#8FB0CE" opacity=".75"/>
+</svg>
+

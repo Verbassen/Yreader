@@ -1,0 +1,63 @@
+<UserControl x:Class="Yreader.App.Views.HomeView"
+             x:Name="Root"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="36,28" MaxWidth="980" HorizontalAlignment="Left">
+            <TextBlock Text="工作间隙，继续上次的位置" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock Text="本地、离线、键盘优先。书籍始终保留在原文件位置。"
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="14" Margin="0,8,0,24" />
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource PrimaryButton}" Command="{Binding ImportBooksCommand}" Content="导入 TXT / EPUB" />
+                <Button Command="{Binding NavigateCommand}" CommandParameter="Library" Content="打开书库" Margin="10,2,2,2" />
+            </StackPanel>
+
+            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Margin="0,30,0,0" Padding="22">
+                <StackPanel>
+                    <TextBlock Text="最近打开" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <ItemsControl ItemsSource="{Binding RecentBooks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Padding="0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" />
+                                            <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0">
+                                                <Run Text="{Binding Format}" /><Run Text=" · " />
+                                                <Run Text="{Binding Progress, Converter={StaticResource ProgressConverter}}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="继续" Padding="16,6"
+                                                Command="{Binding DataContext.OpenBookCommand, ElementName=Root}"
+                                                CommandParameter="{Binding}" />
+                                        <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource ModernProgressBar}"
+                                                     Minimum="0" Maximum="1" Value="{Binding Progress}" Margin="0,12,0,2" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="暂无最近阅读，导入一本本地书籍开始。" Margin="0,14,0,0"
+                               Foreground="{DynamicResource TextSecondaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RecentBooks.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

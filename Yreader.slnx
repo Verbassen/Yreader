@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Yreader.Core/Yreader.Core.csproj" />
+  <Project Path="src/Yreader.Infrastructure/Yreader.Infrastructure.csproj" />
+  <Project Path="src/Yreader.App/Yreader.App.csproj" />
+  <Project Path="tests/Yreader.Tests/Yreader.Tests.csproj" />
+</Solution>
+

@@ -1,0 +1,2 @@
+f7a236b538213dce944639ab646eae411ca2f8e38bd42070e1f7289fb2b10360  Yreader-Match-1.3.0-win-x64-portable.zip
+f9a6a2361c949d3d91870b7e6133e060f6d1a6dfbd23f4d1a753c9bd2f28c5fb  Yreader-Match-1.3.0-win-x64-setup.exe
