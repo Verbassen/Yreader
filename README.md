@@ -1,10 +1,19 @@
 # Yreader
 
-私有版本归档：0.1.49（无截图字体匹配）、0.1.56（本机匹配，无模型）、0.1.59（FontID）。当前源码为 0.1.59，旧版标签归档历史成品。下载与源码恢复见 [GitHub 发布指南](docs/github-publishing.md)。
+> [!IMPORTANT]
+> **推荐使用 Yreader Match。请前往 [`match` 分支](https://github.com/Verbassen/Yreader/tree/match#readme) 查看新版界面、使用指南和源码。**
+>
+> 直接使用软件？[下载 Windows 安装版或便携版（Match 1.7.0）](https://github.com/Verbassen/Yreader/releases/tag/Match1.7.0)。
+>
+> 当前的 `main` 分支保留旧版 0.1.59（FontID）源码。以下功能和构建说明仅适用于该版本。
+
+## 历史版本归档
+
+历史版本包括 0.1.49（无截图字体匹配）、0.1.56（本机匹配，无模型）和 0.1.59（FontID）。旧版下载与源码恢复见 [GitHub 发布指南](docs/github-publishing.md)。
 
 Yreader 是一款面向 Windows 办公场景的本地轻量阅读工具。它只读取用户选择的 TXT 与 EPUB 文件，所有书库、进度、书签、索引和设置均保存在本机。
 
-## 当前功能
+## 0.1.59 功能
 
 - 本地 TXT/EPUB 导入、书库筛选、最近阅读与源文件失效提示
 - 章节、分页/滚动、书签、全文搜索、进度恢复与自动阅读
@@ -30,7 +39,7 @@ Yreader 是一款面向 Windows 办公场景的本地轻量阅读工具。它只
 - SQLite 本地数据、原子设置写入、便携数据模式
 - 自包含 x64 便携包与当前用户安装包脚本
 
-## 构建
+## 构建 0.1.59
 
 ```powershell
 ./build.ps1 -Configuration Release
@@ -38,9 +47,9 @@ Yreader 是一款面向 Windows 办公场景的本地轻量阅读工具。它只
 
 本机需具备 .NET 10 SDK。安装包额外需要 Inno Setup 6.7.3；未安装时仍会生成便携 ZIP。
 
-当前版本 **0.1.59**。字体卡片使用“模型推荐”“相近字体”和“应用此字体”等简短文案，识别依据、缺字及错误原因集中到“查看详情”。`artifacts/Yreader-0.1.59-direct/Yreader.exe` 的配套文件及 FontID 模型齐全，可直接运行。应用便携包和安装包遵守各小于 100 MB 的约束，较大的模型另放在 `Yreader-0.1.59-font-model.zip`；使用这两种包时，将模型包解压到 EXE 所在目录（得到 `Models/fontid`），也可复用 0.1.58 的模型资源。未配置模型仍可使用原有本机匹配功能。模型加载后日常识别离线运行。
+在 **0.1.59** 中，字体卡片使用“模型推荐”“相近字体”和“应用此字体”等简短文案，识别依据、缺字及错误原因集中到“查看详情”。`artifacts/Yreader-0.1.59-direct/Yreader.exe` 的配套文件及 FontID 模型齐全，可直接运行。应用便携包和安装包遵守各小于 100 MB 的约束，较大的模型另放在 `Yreader-0.1.59-font-model.zip`；使用这两种包时，将模型包解压到 EXE 所在目录（得到 `Models/fontid`），也可复用 0.1.58 的模型资源。未配置模型仍可使用原有本机匹配功能。模型加载后日常识别离线运行。
 
-本次变更见 [0.1.59 版本说明](docs/release-0.1.59.md) 与 [卡片状态设计](docs/screenshot-font-match-status-design.md)。模型效果、验证限制和完整数据见 [FontID 验证报告](docs/fontid-validation-0.1.58.md)。
+此版本的变更见 [0.1.59 版本说明](docs/release-0.1.59.md) 与 [卡片状态设计](docs/screenshot-font-match-status-design.md)。模型效果、验证限制和完整数据见 [FontID 验证报告](docs/fontid-validation-0.1.58.md)。
 
 ## 隐私
 
