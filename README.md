@@ -1,49 +1,36 @@
-# Yreader Match1.3.0
+# Yreader Match 1.7.0
 
-本分支 `match` 保存 **Yreader Match 1.3.0** 最新源码，版本标签为 `Match1.3.0`。基于接入 FontID 前的 0.1.56 源码备份继续开发，不依赖字体识别模型。完整更新见 [本版说明](docs/release-1.3.0.md)。
+`match` 分支提供可独立构建的 Windows 本地阅读器，支持 TXT 和 EPUB。本分支基于 0.1.56 继续开发，使用本机字体匹配。详见 [1.7.0 版本说明](docs/release-1.7.0.md)。
 
-## 本版功能
+## 阅读状态记忆
 
-- Windows 本地 TXT / EPUB 阅读、书库、进度、书签、搜索和自动阅读。
-- 本机字体和视觉字号匹配，支持目标应用缩放后的截图取样。
-- 正文行高支持 0.5–3 倍；自动测量要求同段四行可靠文字，样本不足时仍可手动调整。小于 1 倍时文字可能重叠。
-- 设置中调整字体粗细（100–900，400 为常规）；识别窗口手动调节并实时对照截图，支持独立应用和撤销。暂不自动识别粗细，效果取决于字体提供的字重。
-- 隐蔽模式下调整字体保持文本框大小；字体识别可在阅读窗口隐藏或最小化时独立呼出，Esc 取消或关闭。
-- 开发书库、进度、快捷键和外观统一保存在 `UserData/Match`，升级继续沿用；详见 [固定数据说明](docs/development-data.md)。
+在阅读中退出，下次启动会回到同一本书、同一章和上次阅读的位置。普通阅读会恢复窗口位置、大小、侧栏、置顶和全屏状态。纯文字透明模式可直接恢复上次的布局，包括单行、字体、字号、字距、行距和透明度。
 
-## 版本区分
+- 想从书架启动，请先回到书架再退出。从设置或操作指南退出也会回到书架。
+- 默认点击关闭按钮会隐藏到托盘。右键托盘选择“退出”即可完全关闭。首次升级后，在阅读中退出一次就会建立记录。
+- 若原书已移走，启动时会回到书架，方便重新定位。点击穿透、自动阅读和临时隐藏需要重新开启。
 
-| 方向 | 用途 | 维护约定 |
-| --- | --- | --- |
-| Classic | 经典阅读 | 独立维护，未来可使用 `classic` 分支 |
-| **Match** | **无模型的本机字体、字号、行距与粗细调节** | **当前 `match` 分支，版本标记 `Match1.3.0`** |
-| Vision | FontID 模型识别 | 独立维护，未来可使用 `vision` 分支 |
+## 其他功能
 
-本次只更新 Match，不修改现有 `main` 和历史标签。分支只放当前源码和必要说明，个人数据、模型、依赖缓存、历史分发包及本机开发目录不提交。
+- 书架可以显示 EPUB 内嵌封面，也可切换到无图列表。提供目录、书签、全文搜索、阅读进度和自动阅读。
+- 支持滚动与分页、全屏、日夜主题和米色护眼主题。默认按 Ctrl+B 切换纯文字透明模式。
+- 默认按 Ctrl+Alt+F 框选截图，预览并分别调整字体、字号、字距、行距和粗细。按 Ctrl+F 搜索字体。自动测量行距建议选择同一段内的 4 至 6 行正文。
+- 开发版沿用 `UserData/Match` 的书库、进度、快捷键和私有字体。详见 [固定数据说明](docs/development-data.md)。
 
 ## 构建
 
-需要 Windows 10/11 x64、.NET SDK 10.0.401 或兼容的 10.0 SDK；生成安装包另需 Inno Setup。
+需要 Windows 10/11 x64 和 .NET 10 SDK，版本选择见 [global.json](global.json)。安装包构建还需要将 Inno Setup 放在 `.tools/innosetup/ISCC.exe`。
 
 ```powershell
-# 便携包；首次构建需要联网还原 NuGet 依赖
+# 生成便携版
 ./build-match.ps1 -SkipInstaller
 
-# 同时生成安装包：先将 Inno Setup 放在 .tools/innosetup/ISCC.exe
+# 生成便携版和安装包
 ./build-match.ps1
-
-# 本机已有完整依赖缓存时可加 -Offline
 ```
 
-构建流程先运行完整测试，再生成 `artifacts/Yreader-Match-1.3.0-direct` 和便携 ZIP；安装包可选。分发包生成后，开发目录才连接到 `UserData/Match`，分发包不包含个人数据。
+首次构建需要还原 NuGet 依赖。已有完整的本机依赖缓存时，可以加 `-Offline`。脚本运行测试后生成 `artifacts/Yreader-Match-1.7.0-direct` 和分发包。核验分发包并生成校验值后，才将开发版连接到固定书库。
 
-开发和仅测试可使用：
+## 验证
 
-```powershell
-dotnet build Yreader.slnx -c Release
-dotnet tests/Yreader.Tests/bin/Release/net10.0-windows10.0.19041.0/Yreader.Tests.dll -noLogo
-```
-
-发布前完整检查 **178 项通过，0 失败**。本次只调整分支入口、构建目录和说明，应用与测试源码与本机通过检查的 Match 1.3.0 保持一致。分发包摘要见 [SHA256SUMS](releases/SHA256SUMS-Match1.3.0.txt)。
-
-第三方组件说明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+独立源码构建通过，211 项测试全部通过。阅读恢复测试使用临时书库和隐藏窗口。参见 [验证记录](releases/Match1.7.0-validation.json)、[本版分发包 SHA-256](releases/SHA256SUMS-Match1.7.0.txt) 和 [第三方组件说明](THIRD-PARTY-NOTICES.md)。

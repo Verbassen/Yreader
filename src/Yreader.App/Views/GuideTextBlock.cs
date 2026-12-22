@@ -23,6 +23,11 @@ public sealed class GuideTextBlock : TextBlock
         block.Inlines.Clear();
         if (args.NewValue is not IReadOnlyList<OperationGuide.Span> spans) return;
         foreach (var span in spans)
-            block.Inlines.Add(new Run(span.Text) { FontWeight = span.Emphasized ? FontWeights.Bold : FontWeights.Normal });
+        {
+            var run = new Run(span.Text) { FontWeight = span.Emphasized ? FontWeights.Bold : FontWeights.Normal };
+            if (span.Emphasized && span.Text.All(char.IsAscii))
+                run.SetResourceReference(TextElement.ForegroundProperty, "ActionBrush");
+            block.Inlines.Add(run);
+        }
     }
 }

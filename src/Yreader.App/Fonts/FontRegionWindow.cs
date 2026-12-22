@@ -14,8 +14,16 @@ public sealed class FontRegionWindow : Window
     private bool _escapeRegistered;
     private bool _finished;
     private readonly Canvas _surface = new() { Focusable = true };
-    private readonly Rectangle _selection = new() { Stroke = new SolidColorBrush(Color.FromRgb(90, 129, 163)), StrokeThickness = 1,
-        Fill = new SolidColorBrush(Color.FromArgb(12, 79, 120, 159)) };
+    private readonly Rectangle _selection = new()
+    {
+        Stroke = new SolidColorBrush(Color.FromRgb(105, 183, 255)),
+        StrokeThickness = 2, IsHitTestVisible = false, Visibility = Visibility.Collapsed
+    };
+    private readonly RectangleGeometry _cutout = new();
+    private readonly List<Rectangle> _handles = [];
+    private readonly TextBlock _metric = new() { FontSize = 12, Foreground = Brushes.White };
+    private readonly Border _label = new() { CornerRadius = new(4), Padding = new(8, 4, 8, 4),
+        Background = new SolidColorBrush(Color.FromArgb(245, 18, 38, 58)), Visibility = Visibility.Collapsed };
     private Point? _start;
     public Int32Rect? SelectedRegion { get; private set; }
 
@@ -31,10 +39,30 @@ public sealed class FontRegionWindow : Window
         grid.Children.Add(new Image { Source = sample.Image, Stretch = Stretch.Fill });
         grid.Children.Add(_surface);
         _surface.Background = Brushes.Transparent;
+        var frame = new RectangleGeometry();
+        _surface.SizeChanged += (_, _) => frame.Rect = new Rect(_surface.RenderSize);
+        _surface.Children.Add(new System.Windows.Shapes.Path
+        {
+            Fill = new SolidColorBrush(Color.FromArgb(108, 8, 20, 39)), IsHitTestVisible = false,
+            Data = new CombinedGeometry(GeometryCombineMode.Exclude, frame, _cutout)
+        });
         _surface.Children.Add(_selection);
-        var note = new Border { Background = new SolidColorBrush(Color.FromRgb(249, 250, 251)), BorderBrush = new SolidColorBrush(Color.FromRgb(211, 215, 219)),
-            BorderThickness = new(1), CornerRadius = new(5), Padding = new(10, 6, 10, 6), HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top, Margin = new(14), Child = new TextBlock { Text = "拖动框选正文；匹配行距建议同段 4–6 行 · Esc 取消", FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(75, 94, 115)) } };
+        for (var i = 0; i < 8; i++)
+        {
+            var handle = new Rectangle { Width = 8, Height = 8, RadiusX = 1, RadiusY = 1,
+                Fill = Brushes.White, Stroke = _selection.Stroke, StrokeThickness = 1.5,
+                IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+            _handles.Add(handle);
+            _surface.Children.Add(handle);
+        }
+        _label.Child = _metric;
+        _label.IsHitTestVisible = false;
+        _surface.Children.Add(_label);
+        const string instruction = "拖动框选同一段内的 4–6 行横排正文　　松开匹配　　Esc 取消";
+        var noteText = new TextBlock { Text = instruction, FontSize = 14, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
+        var note = new Border { Background = _label.Background, IsHitTestVisible = false,
+            CornerRadius = new(8), Padding = new(18, 12, 18, 12), HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top, Margin = new(14, 26, 14, 26), Child = noteText };
         grid.Children.Add(note);
         Content = grid;
         SourceInitialized += (_, _) =>
@@ -50,15 +78,16 @@ public sealed class FontRegionWindow : Window
         MouseLeftButtonDown += (_, e) =>
         {
             _start = e.GetPosition(_surface);
+            note.Visibility = Visibility.Collapsed;
             _surface.CaptureMouse();
         };
         MouseMove += (_, e) =>
         {
             if (_start is not { } start) return;
             var end = e.GetPosition(_surface);
-            Canvas.SetLeft(_selection, Math.Min(start.X, end.X));
-            Canvas.SetTop(_selection, Math.Min(start.Y, end.Y));
-            _selection.Width = Math.Abs(start.X - end.X); _selection.Height = Math.Abs(start.Y - end.Y);
+            var box = new Rect(start, end);
+            box.Intersect(new Rect(_surface.RenderSize));
+            if (!box.IsEmpty) UpdateSelection(box, sample);
         };
         MouseLeftButtonUp += (_, e) =>
         {
@@ -68,8 +97,9 @@ public sealed class FontRegionWindow : Window
             if (end.X < 0 || end.Y < 0 || end.X > _surface.ActualWidth || end.Y > _surface.ActualHeight)
             {
                 _start = null;
-                _selection.Width = _selection.Height = 0;
-                ((TextBlock)note.Child).Text = "请在同一块屏幕内框选文字 · Esc 取消";
+                ClearSelection();
+                note.Visibility = Visibility.Visible;
+                noteText.Text = "请在同一块屏幕内框选文字 · Esc 取消";
                 return;
             }
             var sx = sample.Width / Math.Max(1, _surface.ActualWidth); var sy = sample.Height / Math.Max(1, _surface.ActualHeight);
@@ -78,7 +108,13 @@ public sealed class FontRegionWindow : Window
             var right = Math.Clamp((int)Math.Ceiling(Math.Max(start.X, end.X) * sx), left, sample.Width);
             var bottom = Math.Clamp((int)Math.Ceiling(Math.Max(start.Y, end.Y) * sy), top, sample.Height);
             _start = null;
-            if (right - left < 12 || bottom - top < 8) return;
+            if (right - left < 12 || bottom - top < 8)
+            {
+                ClearSelection();
+                note.Visibility = Visibility.Visible;
+                noteText.Text = "选区太小，请重新框选。 " + instruction;
+                return;
+            }
             if (_finished) return;
             _finished = true;
             SelectedRegion = new(left, top, right - left, bottom - top);
@@ -103,6 +139,38 @@ public sealed class FontRegionWindow : Window
                 _source = null;
             }
         };
+    }
+
+    private void UpdateSelection(Rect box, FontSample sample)
+    {
+        _cutout.Rect = box;
+        _selection.Visibility = _label.Visibility = Visibility.Visible;
+        Canvas.SetLeft(_selection, box.Left);
+        Canvas.SetTop(_selection, box.Top);
+        _selection.Width = box.Width;
+        _selection.Height = box.Height;
+        var index = 0;
+        for (var row = 0; row <= 2; row++)
+        for (var col = 0; col <= 2; col++)
+        {
+            if (row == 1 && col == 1) continue;
+            var mark = _handles[index++];
+            mark.Visibility = Visibility.Visible;
+            Canvas.SetLeft(mark, box.Left + col * box.Width / 2 - 4);
+            Canvas.SetTop(mark, box.Top + row * box.Height / 2 - 4);
+        }
+        var sx = sample.Width / Math.Max(1, _surface.ActualWidth);
+        var sy = sample.Height / Math.Max(1, _surface.ActualHeight);
+        _metric.Text = $"{Math.Ceiling(box.Right * sx) - Math.Floor(box.Left * sx)} × {Math.Ceiling(box.Bottom * sy) - Math.Floor(box.Top * sy)} px";
+        Canvas.SetLeft(_label, Math.Max(0, Math.Min(box.Left, _surface.ActualWidth - 142)));
+        Canvas.SetTop(_label, box.Top >= 36 ? box.Top - 36 : Math.Min(box.Bottom + 8, _surface.ActualHeight - 32));
+    }
+
+    private void ClearSelection()
+    {
+        _cutout.Rect = Rect.Empty;
+        _selection.Visibility = _label.Visibility = Visibility.Collapsed;
+        foreach (var handle in _handles) handle.Visibility = Visibility.Collapsed;
     }
 
     private void CancelSelection()

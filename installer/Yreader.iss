@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "1.3.0"
+  #define MyAppVersion "1.7.0"
 #endif
 #ifndef MyPublishDir
   #define MyPublishDir "..\artifacts\publish\" + MyAppVersion + "\win-x64-zh-Hans"
@@ -41,7 +41,7 @@ Name: "chinesesimp"; MessagesFile: "Languages\ChineseSimplified.isl"
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "其他选项："; Flags: unchecked
 
 [Files]
-Source: "{#MyPublishDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,Data,Data\*,UserData,UserData\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyPublishDir}\*"; DestDir: "{app}"; Excludes: "portable.flag,Data,Data\*,UserData,UserData\*,UserDataBackups,UserDataBackups\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Yreader Match"; Filename: "{app}\{#MyAppExeName}"

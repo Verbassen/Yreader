@@ -36,6 +36,13 @@ public sealed class WindowModeController : IWindowModeController
     public bool IsClickThrough { get; private set; }
     public bool IsFullScreen { get; private set; }
 
+    // Persist the window underneath F11 so leaving full screen after a restart
+    // restores the original dimensions, sidebar and pin state.
+    internal (WindowSnapshot Window, bool Maximized, bool SidePanel)? BeforeFullScreen =>
+        _fullScreenSnapshot is { } snapshot
+            ? (snapshot, _fullScreenPreviousState == WindowState.Maximized, _fullScreenSidePanelVisible)
+            : null;
+
     public async Task ToggleBossAsync()
     {
         await _transition.WaitAsync();
@@ -51,7 +58,8 @@ public sealed class WindowModeController : IWindowModeController
             else
             {
                 IsBossHidden = false;
-                RestoreBounds(_bossSnapshot);
+                if (IsFullScreen) FitFullScreen();
+                else RestoreBounds(_bossSnapshot);
                 if (_bossSnapshot is { } snapshot) _window.ShowInTaskbar = snapshot.ShowInTaskbar;
                 _window.Show();
                 _window.Activate();
@@ -87,6 +95,7 @@ public sealed class WindowModeController : IWindowModeController
 
     public void ToggleFullScreen()
     {
+        using var position = _window.PreserveReaderPosition();
         if (!IsFullScreen)
         {
             _fullScreenSnapshot = CaptureSnapshot();
@@ -94,26 +103,17 @@ public sealed class WindowModeController : IWindowModeController
             _fullScreenPreviousResizeMode = _window.ResizeMode;
             _fullScreenSidePanelVisible = _window.ReaderSidePanelVisible;
             _fullScreenStatusBarVisible = _window.StatusBarVisible;
+            IsFullScreen = true;
+            _window.SetFullScreenVisual(true);
             _window.WindowState = WindowState.Normal;
             _window.SetChromeVisible(false);
             _window.SetReaderToolbarVisible(false);
             _window.SetReaderSidePanelVisible(false, resizeWindow: false);
             _window.SetStatusBarVisible(false);
-            _window.SetFullScreenVisual(true);
             _window.ResizeMode = ResizeMode.NoResize;
 
-            var handle = new WindowInteropHelper(_window).Handle;
-            var bounds = System.Windows.Forms.Screen.FromHandle(handle).Bounds;
-            var source = PresentationSource.FromVisual(_window);
-            var transform = source?.CompositionTarget?.TransformFromDevice ?? System.Windows.Media.Matrix.Identity;
-            var topLeft = transform.Transform(new Point(bounds.Left, bounds.Top));
-            var bottomRight = transform.Transform(new Point(bounds.Right, bounds.Bottom));
-            _window.Left = topLeft.X;
-            _window.Top = topLeft.Y;
-            _window.Width = bottomRight.X - topLeft.X;
-            _window.Height = bottomRight.Y - topLeft.Y;
+            FitFullScreen();
             _window.Topmost = true;
-            IsFullScreen = true;
         }
         else
         {
@@ -126,6 +126,19 @@ public sealed class WindowModeController : IWindowModeController
             _window.WindowState = _fullScreenPreviousState;
             _fullScreenSnapshot = null;
         }
+    }
+
+    private void FitFullScreen()
+    {
+        var handle = new WindowInteropHelper(_window).Handle;
+        var bounds = System.Windows.Forms.Screen.FromHandle(handle).Bounds;
+        var transform = PresentationSource.FromVisual(_window)?.CompositionTarget?.TransformFromDevice
+            ?? System.Windows.Media.Matrix.Identity;
+        var area = Rect.Transform(new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height), transform);
+        _window.Left = area.Left;
+        _window.Top = area.Top;
+        _window.Width = area.Width;
+        _window.Height = area.Height;
     }
 
     public void ForceDisableClickThrough(bool showFeedback = true)

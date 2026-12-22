@@ -6,7 +6,7 @@ public partial class WorkspaceViewModel
 {
     public ReadingFontStyle ReadingFontStyle => new(Settings.Appearance.FontFamily, Settings.Appearance.FontAssetId,
         Settings.Appearance.FontSize, Settings.Appearance.FontWeight);
-    public ReadingMatchStyle ReadingMatchStyle => new(ReadingFontStyle, Settings.Appearance.LineHeight);
+    public ReadingMatchStyle ReadingMatchStyle => new(ReadingFontStyle, Settings.Appearance.LineHeight, Settings.Appearance.CharacterSpacing);
 
     public Task<bool> ApplyMatchedFontAsync(ReadingFontStyle style, CancellationToken cancellationToken = default) =>
         ApplyMatchedStyleAsync(new(style, Settings.Appearance.LineHeight), ReadingMatchFields.Font | ReadingMatchFields.Size, cancellationToken);
@@ -21,7 +21,8 @@ public partial class WorkspaceViewModel
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!FontMatchPolicy.IsSupportedSize(style.Font.Size) || string.IsNullOrWhiteSpace(style.Font.Family)
-                || style.Font.Weight is < 100 or > 900 || !LineSpacingPolicy.IsSupported(style.LineHeight)) return false;
+                || style.Font.Weight is < 100 or > 900 || !LineSpacingPolicy.IsSupported(style.LineHeight)
+                || !CharacterSpacingPolicy.IsSupported(style.CharacterSpacing)) return false;
             SetMatchedFields(style, fields);
             ApplyReaderAppearance?.Invoke();
             // Commit only a small settings file. No parsing, chapter mutation or full-text indexing.
@@ -35,6 +36,7 @@ public partial class WorkspaceViewModel
             var rollback = ReadingMatchFields.None;
             if (current.Font.Family == style.Font.Family && current.Font.AssetId == style.Font.AssetId) rollback |= fields & ReadingMatchFields.Font;
             if (current.Font.Size == style.Font.Size) rollback |= fields & ReadingMatchFields.Size;
+            if (current.CharacterSpacing == style.CharacterSpacing) rollback |= fields & ReadingMatchFields.CharacterSpacing;
             if (current.LineHeight == style.LineHeight) rollback |= fields & ReadingMatchFields.LineHeight;
             if (current.Font.Weight == style.Font.Weight) rollback |= fields & ReadingMatchFields.Weight;
             SetMatchedFields(previous, rollback);
@@ -56,6 +58,7 @@ public partial class WorkspaceViewModel
         }
         if ((fields & ReadingMatchFields.Size) != 0) Settings.Appearance.FontSize = style.Font.Size;
         if ((fields & ReadingMatchFields.Weight) != 0) Settings.Appearance.FontWeight = style.Font.Weight;
+        if ((fields & ReadingMatchFields.CharacterSpacing) != 0) Settings.Appearance.CharacterSpacing = style.CharacterSpacing;
         if ((fields & ReadingMatchFields.LineHeight) != 0) Settings.Appearance.LineHeight = style.LineHeight;
     }
 }

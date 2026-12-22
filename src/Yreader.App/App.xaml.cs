@@ -45,12 +45,13 @@ public partial class App : System.Windows.Application
             var session = new ReaderSession(parser, repository);
             var importer = new LibraryImportService(repository, parser);
             var workspace = new WorkspaceViewModel(repository, index, settingsStore, session, importer, settings);
-            await workspace.InitializeAsync();
+            await workspace.InitializeAsync(resumeReading: args.Args.Length == 0);
             if (missingFont)
                 workspace.StatusMessage = "上次使用的软件字体文件不可用，暂用系统替代字体。可重新匹配下载，或在设置中选择本机字体。";
             _mainWindow = new MainWindow(workspace);
             MainWindow = _mainWindow;
             _mainWindow.Show();
+            if (workspace.CurrentPage == Models.PageKind.Library) _mainWindow.ShowStatusToast(workspace.StatusMessage);
             StartActivationPipe();
 
             if (args.Args.Length > 0)

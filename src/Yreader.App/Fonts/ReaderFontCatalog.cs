@@ -179,7 +179,7 @@ public sealed class ReaderFontCatalog
 
     public static bool MatchesName(string left, string right) => string.Equals(NormalizeName(left), NormalizeName(right), StringComparison.OrdinalIgnoreCase);
 
-    private static string NormalizeName(string name) => name.Replace(" ", "") switch
+    internal static string NormalizeName(string name) => name.Replace(" ", "") switch
     {
         "宋体" => "SimSun", "新宋体" => "NSimSun", "黑体" => "SimHei", "楷体" => "KaiTi", "仿宋" => "FangSong",
         "微软雅黑" => "MicrosoftYaHei", "微软雅黑UI" => "MicrosoftYaHeiUI", "等线" => "DengXian",

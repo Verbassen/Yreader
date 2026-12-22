@@ -89,6 +89,15 @@ public sealed class SqliteRepositoryTests
 
         Assert.Single(results);
         Assert.Contains("预算", results[0].Context);
+        Assert.Equal(2, results[0].CharacterOffset);
+        var prefix = new string('甲', 4100) + "🌙";
+        var chapter = new BookChapter("second", "第二章", 0,
+            [new StyledBlock(StyledBlockKind.Paragraph, [new StyledTextSpan(prefix + "去车站。")])]);
+        await index.IndexAsync(bookId, new BookDocument("测试", BookFormat.Txt, [chapter], chapter.PlainText.Length),
+            cancellationToken: cancellationToken);
+        var hit = Assert.Single(await index.SearchAsync(bookId, " 去 ", cancellationToken: cancellationToken));
+        Assert.Equal(prefix.Length, hit.CharacterOffset);
+        Assert.EndsWith("去车站。", hit.Context);
         SqliteConnection.ClearAllPools();
         DeleteKnownFiles(paths.DatabasePath);
     }

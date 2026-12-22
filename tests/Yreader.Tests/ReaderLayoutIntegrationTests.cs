@@ -38,10 +38,17 @@ public sealed class ReaderLayoutIntegrationTests
                 application.Resources.MergedDictionaries.Add(new ResourceDictionary
                     { Source = new Uri("/Yreader;component/Themes/Controls.xaml", UriKind.Relative) });
                 application.Resources["ProgressConverter"] = new ProgressConverter();
+                application.Resources["PageVisibilityConverter"] = new PageVisibilityConverter();
+                application.Resources["StatusConverter"] = new StatusConverter();
+                application.Resources["DateConverter"] = new DateConverter();
                 application.Resources["BookmarkCardHeightConverter"] = new BookmarkCardHeightConverter();
                 application.Resources["BookmarkLineHeightConverter"] = new BookmarkLineHeightConverter();
                 application.Resources["BookmarkExcerptConverter"] = new BookmarkExcerptConverter();
                 application.Resources["BooleanToVisibilityConverter"] = new BooleanToVisibilityConverter();
+                Assert.Multiple(VerifyTrayFrame, VerifySearchSubmission, VerifyFullScreenViewport, VerifyFullScreenWindow);
+                VerifyReadingRestart();
+                VerifyCharacterSpacing();
+                Await(EpubCoverTests.VerifyShelfCoverAsync());
                 var chapter = new BookChapter("long", "长章节", 0,
                     Enumerable.Range(0, 80).Select(index => new StyledBlock(StyledBlockKind.Paragraph,
                         [new StyledTextSpan($"第{index}段，" + new string('文', 100))])).ToArray());
@@ -173,9 +180,9 @@ public sealed class ReaderLayoutIntegrationTests
                 Assert.Contains("Alt + Q", workspace.TransparentModeDescription);
                 var guideView = new GuideView { DataContext = workspace };
                 Layout(guideView, new Size(320, 300));
-                Assert.Equal(4, Find<ItemsControl>(guideView)!.Items.Count);
+                Assert.Equal(5, Find<ItemsControl>(guideView)!.Items.Count);
                 var guideBodies = FindAll<GuideTextBlock>(guideView).ToArray();
-                Assert.Equal(4, guideBodies.Length);
+                Assert.Equal(5, guideBodies.Length);
                 Assert.All(guideBodies, body => Assert.Equal(14, body.FontSize));
                 Assert.Contains(guideBodies.SelectMany(body => body.Inlines.OfType<Run>()),
                     run => run.Text == "Alt + Q" && run.FontWeight == FontWeights.Bold);
@@ -275,7 +282,9 @@ public sealed class ReaderLayoutIntegrationTests
                 Assert.Contains("无法保存", workspace.SettingsFeedback);
                 settingsStore.FailSaves = false;
 
-                VerifyContinueReading();
+                VerifySearchResults();
+                VerifyContentsCenteringAndScrollThumb();
+                Assert.Multiple(VerifyReaderToolbarLayout, VerifyDayNightThemes, VerifyReaderScrollbarAndTray, VerifyContinueReading);
                 Assert.Multiple(TransparentHeadingTests.VerifyDefaultHeadingSizes,
                     FontMatchFlowTests.VerifyMatchingHidesReaderWithoutRestoringIt);
                 Assert.Multiple(FontCaptureRepairTests.VerifyLatePaintIsNotCaptured,
@@ -296,13 +305,11 @@ public sealed class ReaderLayoutIntegrationTests
                 FontMatchTests.VerifyBackgroundReaderStaysBehindSource();
                 FontMatchTests.VerifyCaptureWaitsForNewPaint();
                 FontMatchTests.VerifyFontCardDragHandle();
+                FontMatchTests.VerifyFontSearch();
                 FontMatchTests.VerifyFontChoiceAndFallbackCard();
                 FontMatchTests.VerifyFontControllerAppliesFallbackAndPreservesMissingSource();
                 VerifyTransparentModePosition();
-                VerifyContentsCenteringAndScrollThumb();
-                VerifyReaderToolbarLayout();
-                VerifyDayNightThemes();
-                VerifyReaderScrollbarAndTray();
+
                 FontMatchFlowTests.VerifyHiddenAndMinimizedShortcut();
             }
             catch (Exception exception) { failure = exception; }
@@ -323,18 +330,8 @@ public sealed class ReaderLayoutIntegrationTests
         settings.FirstUse.TransparentModeExplained = true;
         var workspace = new WorkspaceViewModel(null!, null!, new MemorySettingsStore(), new InMemorySession(document, chapter.Key), null!, settings)
             { CurrentDocument = document, CurrentChapter = chapter, CurrentPage = PageKind.Reader };
-        // Use only a never-shown fixture HWND. Detach app startup so this cannot register
-        // hotkeys, show a tray icon, change user focus, or touch the user's reader instance.
-        var host = new Yreader.App.MainWindow(workspace) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 100, Top = 80 };
+        var host = CreateHiddenHost(workspace);
         var hostType = typeof(Yreader.App.MainWindow);
-        var sourceInitialized = hostType.GetMethod("OnSourceInitialized", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)!;
-        host.SourceInitialized -= (EventHandler)sourceInitialized.CreateDelegate(typeof(EventHandler), host);
-        var handle = new System.Windows.Interop.WindowInteropHelper(host).EnsureHandle();
-        var hookMethod = hostType.GetMethod("WindowMessageHook", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook(
-            (System.Windows.Interop.HwndSourceHook)hookMethod.CreateDelegate(typeof(System.Windows.Interop.HwndSourceHook), host));
-        host.Visibility = Visibility.Hidden; // Participate in layout while keeping the native window hidden.
-        System.Windows.Interop.HwndSource.FromHwnd(handle).RootVisual = host;
         var policy = (TransparentWindowSizePolicy)typeof(Yreader.App.MainWindow)
             .GetField("_transparentWindowSizes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(host)!;
         var view = (ReaderView)host.FindName("ReaderContent");
@@ -451,11 +448,7 @@ public sealed class ReaderLayoutIntegrationTests
         }
         finally
         {
-            var type = typeof(Yreader.App.MainWindow);
-            var method = type.GetMethod("OnClosed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)!;
-            host.Closed -= (EventHandler)method.CreateDelegate(typeof(EventHandler), host);
-            type.GetField("_allowClose", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(host, true);
-            host.Close();
+            CloseHiddenHost(host);
         }
 
         void AssertBounds(Rect expected)
@@ -633,15 +626,85 @@ public sealed class ReaderLayoutIntegrationTests
             Assert.True(slot.Height >= Math.Min(20, Math.Floor(track.ActualHeight / 2)));
             var proportionalLength = track.ActualHeight * bar.ViewportSize / (bar.Maximum - bar.Minimum + bar.ViewportSize);
             Assert.InRange(Math.Abs(slot.Height - Math.Max(proportionalLength, Math.Min(20, Math.Floor(track.ActualHeight / 2)))), 0, 0.01);
-            Assert.True(thumb.ActualWidth > surface.ActualWidth); // Invisible drag area is wider than the visible line.
+            Assert.True(thumb.ActualWidth > surface.ActualWidth, $"Hit area {thumb.ActualWidth}, visible {surface.ActualWidth}, window {size}"); // Invisible drag area is wider than the visible line.
             Assert.InRange(Math.Abs(slot.Height - thumb.ActualHeight), 0, 0.01);
             Assert.InRange(Math.Abs(thumb.ActualHeight - surface.ActualHeight), 0, 0.01);
             var bounds = surface.TransformToAncestor(track).TransformBounds(new Rect(surface.RenderSize));
             Assert.True(bounds.Top >= -0.01 && bounds.Bottom <= track.ActualHeight + 0.01);
             Assert.True(bounds.Left >= -0.01 && bounds.Right <= track.ActualWidth + 0.01);
-            Assert.True(track.ActualHeight - slot.Height > 0); // Preserve usable travel even in a short window.
+            Assert.True(track.ActualHeight - slot.Height > 0, $"Thumb does not have travel at {size}, slot {slot}, track {track.RenderSize}."); // Preserve usable travel even in a short window.
             var travel = track.ActualHeight - slot.Height;
             Assert.InRange(Math.Abs(track.ValueFromDistance(0, travel) - (bar.Maximum - bar.Minimum)), 0, 0.01);
+        }
+    }
+
+    private static void VerifyCharacterSpacing()
+    {
+        const string body = "春山春水春风吹，长路长亭长夜归。";
+        var chapter = new BookChapter("pitch", "字距", 0, Enumerable.Range(0, 40)
+            .Select(_ => new StyledBlock(StyledBlockKind.Paragraph, [new StyledTextSpan(body + body + body)])).ToArray());
+        var book = new BookDocument("字距", BookFormat.Txt, [chapter], chapter.PlainText.Length);
+        var settings = new AppSettings();
+        var style = settings.Appearance;
+        style.FontFamily = "SimSun";
+        style.FontSize = 20;
+        style.LineHeight = 1.8;
+        var workspace = new WorkspaceViewModel(null!, null!, new MemorySettingsStore(), new InMemorySession(book, chapter.Key), null!, settings)
+            { CurrentDocument = book, CurrentChapter = chapter, CurrentPage = PageKind.Reader };
+        var view = new ReaderView { DataContext = workspace };
+        var reader = (FlowDocumentReader)view.FindName("Reader");
+        view.SetReadingMode(true);
+        view.SetSidePanelVisible(false);
+        var size = new Size(540, 390);
+        Layout(view, size);
+        var first = reader.Document;
+        var scroll = Find<ScrollViewer>(Find<FlowDocumentScrollViewer>(reader)!)!;
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight / 2);
+        Layout(view, size);
+        var original = CapturedOffset(view, chapter);
+        foreach (var spacing in new[] { 2.5, 4.75, -1.0, .25, 0 })
+        {
+            using (view.PreservePosition())
+            {
+                style.CharacterSpacing = spacing;
+                view.RefreshAppearance();
+                Layout(view, size);
+            }
+            Layout(view, size);
+            Assert.Same(first, reader.Document);
+            var glyphs = FindAll<DrawingVisual>(reader).SelectMany(visual => Glyphs(visual.Drawing))
+                .Where(g => g.AdvanceWidths.Count >= 3 && g.FontRenderingEmSize >= 15).ToArray();
+            Assert.NotEmpty(glyphs);
+            Assert.Contains(glyphs, g => Math.Abs(g.AdvanceWidths[0] - (20 + spacing)) < .05);
+            Assert.All(glyphs, g => Assert.InRange(Math.Abs(g.FontRenderingEmSize - 20), 0, .05));
+            Assert.Equal(36, first.LineHeight);
+            Assert.Equal(body + body + body, ((Run)((Paragraph)first.Blocks.FirstBlock).Inlines.FirstInline).Text);
+            Assert.InRange(Math.Abs(CapturedOffset(view, chapter) - original), 0, 70);
+            var anchor = ReaderTextPosition.AtOffset(first, chapter, 210);
+            Assert.Equal(210, ReaderTextPosition.ToOffset(first, chapter, anchor));
+        }
+
+        style.CharacterSpacing = 1.5;
+        foreach (var page in new[] { true, false })
+        {
+            style.ViewMode = page ? ReaderViewMode.Page : ReaderViewMode.Scroll;
+            view.RefreshAppearance();
+            if (!page) view.SetTransparentTextMode(true);
+            Layout(view, size);
+            var glyphs = FindAll<DrawingVisual>(reader).SelectMany(visual => Glyphs(visual.Drawing))
+                .Where(g => g.AdvanceWidths.Count >= 3 && g.FontRenderingEmSize >= 15).ToArray();
+            Assert.NotEmpty(glyphs);
+            Assert.Contains(glyphs, g => Math.Abs(g.AdvanceWidths[0] - 21.5) < .05 && Math.Abs(g.FontRenderingEmSize - 20) < .05);
+        }
+        view.SetTransparentTextMode(false);
+        style.CharacterSpacing = 0;
+        view.RefreshAppearance();
+
+        static IEnumerable<GlyphRun> Glyphs(Drawing? drawing)
+        {
+            if (drawing is GlyphRunDrawing glyph) yield return glyph.GlyphRun;
+            if (drawing is DrawingGroup group)
+                foreach (var nested in group.Children.SelectMany(Glyphs)) yield return nested;
         }
     }
 
@@ -709,6 +772,24 @@ public sealed class ReaderLayoutIntegrationTests
         Assert.Equal(Visibility.Collapsed, ((StackPanel)view.FindName("ReaderWindowControls")).Visibility);
         Assert.Equal(Visibility.Visible, ((Button)view.FindName("ReaderMoreButton")).Visibility);
 
+        // The bottom bar must not clip the last page button as the sidebar narrows.
+        view.SetSidePanelVisible(true);
+        var footer = (Border)view.FindName("ReaderFooterPanel");
+        foreach (var width in new[] { 640, 420, 320, 640 })
+        {
+            Layout(view, new Size(width, 400));
+            var visibleButtons = FindAll<Button>(footer).Where(b => b.Visibility == Visibility.Visible).ToArray();
+            Assert.Contains(visibleButtons, b => Equals(b.ToolTip, "上一页"));
+            Assert.Contains(visibleButtons, b => Equals(b.ToolTip, "下一页"));
+            foreach (var button in visibleButtons)
+            {
+                var leftEdge = button.TranslatePoint(default, footer).X;
+                Assert.InRange(leftEdge, 0, footer.ActualWidth - button.ActualWidth + 0.01);
+            }
+            Assert.InRange(surface.ActualWidth, Math.Min(width - 140, 280), width);
+        }
+        Assert.InRange(surface.ActualWidth, 419, 421);
+
         void VerifyReadingModeIcons()
         {
             var button = (Button)view.FindName("ReadingModeButton");
@@ -767,7 +848,8 @@ public sealed class ReaderLayoutIntegrationTests
             }
             Assert.Equal(Visibility.Visible, title.Visibility);
             var center = title.TranslatePoint(new Point(title.ActualWidth / 2, 0), surface).X;
-            Assert.InRange(Math.Abs(center - surface.ActualWidth / 2), 0, 0.01);
+            Assert.True(Math.Abs(center - surface.ActualWidth / 2) <= 0.01,
+                $"Title at {center} (width={title.ActualWidth}, max={title.MaxWidth}), surface {surface.ActualWidth}, controls {left.ActualWidth}, {right.ActualWidth}.");
             var titleBounds = title.TransformToAncestor(surface.Parent as Visual ?? view).TransformBounds(new Rect(title.RenderSize));
             var leftBounds = left.TransformToAncestor(surface.Parent as Visual ?? view).TransformBounds(new Rect(left.RenderSize));
             var rightBounds = right.TransformToAncestor(surface.Parent as Visual ?? view).TransformBounds(new Rect(right.RenderSize));
@@ -1007,21 +1089,33 @@ public sealed class ReaderLayoutIntegrationTests
         VerifyBar();
         VerifyContentOnlyReader();
 
-        var calls = new int[5];
+        var calls = new int[7];
         Func<Task> show = () => { calls[0]++; return Task.CompletedTask; };
         Action disable = () => calls[1]++;
         Func<Task> guide = () => { calls[2]++; return Task.CompletedTask; };
         Action exit = () => calls[3]++;
         var factory = typeof(TrayService).GetMethod("CreateMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         Func<Task> matchFont = () => { calls[4]++; return Task.CompletedTask; };
-        using var menu = (System.Windows.Forms.ContextMenuStrip)factory.Invoke(null, [show, disable, guide, exit, matchFont])!;
+        Func<Task> restore = () => { calls[5]++; return Task.CompletedTask; };
+        Action pause = () => calls[6]++;
+        using var menu = (System.Windows.Forms.ContextMenuStrip)factory.Invoke(null, [show, disable, guide, exit, matchFont, restore, pause])!;
         var items = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
-        Assert.Equal(new[] { "显示 Yreader Match", "关闭点击穿透", "截图匹配字体与行距", "操作指南", "退出" }, items.Select(item => item.Text));
+        Assert.Equal(new[] { "显示 Yreader Match", "恢复正常阅读", "关闭点击穿透", "暂停自动阅读", "截图匹配排版", "操作指南", "退出" }, items.Select(item => item.Text));
+        var tray = Assert.IsType<TrayMenu>(menu);
+        tray.ApplyState(ReaderThemePalette.For(workspace.Settings.Appearance), false, false);
+        Assert.False(items[2].Enabled);
+        Assert.False(items[3].Enabled);
+        items[2].PerformClick();
+        items[3].PerformClick();
+        Assert.All(calls, count => Assert.Equal(0, count));
+        tray.ApplyState(ReaderThemePalette.For(workspace.Settings.Appearance), true, true);
+        Assert.All(items, item => Assert.True(item.Enabled));
         foreach (var item in items) item.PerformClick(); // Detached menu only; callbacks just count.
-        Assert.Equal(new[] { 1, 1, 1, 1, 1 }, calls);
+        Assert.Equal(new[] { 1, 1, 1, 1, 1, 1, 1 }, calls);
         Assert.False(menu.Visible);
-        Assert.DoesNotContain("托盘“暂停自动阅读”", workspace.OperationGuideText);
-        Assert.DoesNotContain("托盘图标 → 恢复正常阅读", workspace.OperationGuideText);
+        Assert.Contains("托盘“暂停自动阅读”", workspace.OperationGuideText);
+        Assert.Contains("按原图", workspace.OperationGuideText);
+        Assert.Contains("托盘图标 → 恢复正常阅读", workspace.OperationGuideText);
 
         void VerifyContentOnlyReader()
         {
@@ -1075,6 +1169,616 @@ public sealed class ReaderLayoutIntegrationTests
         }
     }
 
+    private static Yreader.App.MainWindow CreateHiddenHost(WorkspaceViewModel workspace, bool withModes = false)
+    {
+        // Use only a never-shown fixture HWND. Detach app startup so this cannot register
+        // hotkeys, show a tray icon, change user focus, or touch the user's reader instance.
+        var host = new Yreader.App.MainWindow(workspace) { WindowStartupLocation = WindowStartupLocation.Manual, Left = 100, Top = 80 };
+        var hostType = typeof(Yreader.App.MainWindow);
+        var sourceInitialized = hostType.GetMethod("OnSourceInitialized", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)!;
+        host.SourceInitialized -= (EventHandler)sourceInitialized.CreateDelegate(typeof(EventHandler), host);
+        if (withModes)
+            hostType.GetField("_modes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .SetValue(host, new WindowModeController(host, workspace, new MonitorService(host), null!));
+        var handle = new System.Windows.Interop.WindowInteropHelper(host).EnsureHandle();
+        var hookMethod = hostType.GetMethod("WindowMessageHook", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook(
+            (System.Windows.Interop.HwndSourceHook)hookMethod.CreateDelegate(typeof(System.Windows.Interop.HwndSourceHook), host));
+        host.Visibility = Visibility.Hidden; // Participate in layout while keeping the native window hidden.
+        System.Windows.Interop.HwndSource.FromHwnd(handle).RootVisual = host;
+        return host;
+    }
+
+    private static void CloseHiddenHost(Yreader.App.MainWindow host)
+    {
+        var type = typeof(Yreader.App.MainWindow);
+        var method = type.GetMethod("OnClosed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)!;
+        host.Closed -= (EventHandler)method.CreateDelegate(typeof(EventHandler), host);
+        type.GetField("_allowClose", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(host, true);
+        host.Close();
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetClassLongW")]
+    private static extern uint GetClassLong(IntPtr handle, int index);
+
+    private static void VerifyTrayFrame()
+    {
+        static Task Ready() => Task.CompletedTask;
+        using var tray = new TrayMenu(Ready, () => { }, Ready, () => { }, Ready, Ready, () => { });
+        tray.SetLogo(System.Drawing.SystemIcons.Application);
+        var palette = ReaderThemePalette.For(new AppSettings().Appearance);
+        tray.ApplyState(palette, false, false);
+        tray.PerformLayout();
+        var renderer = tray.Renderer;
+        var bounds = tray.Bounds;
+        const int classStyle = -26;
+        const uint dropShadow = 0x00020000;
+        Assert.Equal(0u, GetClassLong(tray.Handle, classStyle) & dropShadow);
+        Assert.False(tray.DropShadowEnabled, "Only the border inside the menu should be drawn.");
+        tray.ApplyState(palette, true, true);
+        Assert.Same(renderer, tray.Renderer);
+        Assert.Equal(bounds, tray.Bounds);
+    }
+
+    private static void VerifySearchSubmission()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"yreader-search-{Guid.NewGuid():N}");
+        var paths = new DataPathProvider(root, root);
+        paths.EnsureWritable();
+        Await(new SqliteReadingRepository(paths).InitializeAsync());
+        var index = new SqliteTextIndexService(paths);
+        var chapter = new BookChapter("mountain", "第一章　山路", 0,
+            [new StyledBlock(StyledBlockKind.Paragraph, [new StyledTextSpan("山间有条小路，沿着溪水走下去就能到车站。")])]);
+        var document = new BookDocument("山间来信", BookFormat.Txt, [chapter], chapter.PlainText.Length);
+        var book = new BookRecord(Guid.NewGuid(), "fixture.txt", document.Title, BookFormat.Txt, 42,
+            DateTimeOffset.UtcNow, null, DateTimeOffset.UtcNow, null, ReadingStatus.Reading, 0, true);
+        Await(index.IndexAsync(book.Id, document));
+        var workspace = new WorkspaceViewModel(null!, index, new MemorySettingsStore(),
+            new InMemorySession(document, chapter.Key), null!, new AppSettings())
+            { CurrentBook = book, CurrentDocument = document, CurrentChapter = chapter, CurrentPage = PageKind.Reader };
+        var view = new ReaderView { DataContext = workspace };
+        var size = new Size(970, 550);
+        view.SetReadingMode(true);
+        Layout(view, size);
+        var button = (Button)view.FindName("SideSearchButton");
+        var input = (TextBox)view.FindName("SideSearchInput");
+        var panel = (Grid)view.FindName("SearchPanel");
+        void ClickSearch()
+        {
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Await(workspace.SearchCommand.ExecutionTask ?? Task.CompletedTask);
+            Layout(view, size);
+            Assert.True(view.SidePanelVisible, "Clicking the active search tab must keep the sidebar open.");
+            Assert.Equal(Visibility.Visible, panel.Visibility);
+        }
+        ClickSearch();
+        var placeholder = Assert.Single(FindAll<TextBlock>(panel), text => text.Text == "搜索正文");
+        Assert.Equal(Visibility.Visible, placeholder.Visibility);
+
+        // During IME composition the editor already displays pinyin while WPF defers
+        // updating the source. Reproduce that split without changing the system IME.
+        var normalBinding = input.GetBindingExpression(TextBox.TextProperty)!.ParentBinding;
+        input.SetBinding(TextBox.TextProperty, new System.Windows.Data.Binding(nameof(workspace.SearchQuery))
+            { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.Explicit });
+        input.SetCurrentValue(TextBox.TextProperty, "an'na");
+        Layout(view, size);
+        Assert.Empty(workspace.SearchQuery);
+        Assert.Equal("an'na", input.Text);
+        CaptureLayout(view, "search-composition", 2, new Size(((ColumnDefinition)view.FindName("SideColumn")).ActualWidth, 164));
+        Assert.Equal(Visibility.Collapsed, placeholder.Visibility);
+        input.SetCurrentValue(TextBox.TextProperty, string.Empty);
+        Layout(view, size);
+        Assert.Equal(Visibility.Visible, placeholder.Visibility);
+
+        input.SetBinding(TextBox.TextProperty, normalBinding);
+        input.SetCurrentValue(TextBox.TextProperty, "去");
+        ClickSearch();
+        Assert.Equal(Visibility.Collapsed, placeholder.Visibility);
+        var result = Assert.Single(workspace.SearchResults);
+        Assert.Contains("去", result.Context);
+        var open = Assert.Single(FindAll<Button>(panel), item => Equals(item.CommandParameter, result));
+        Assert.Same(workspace.OpenSearchResultCommand, open.Command);
+        Await(workspace.OpenSearchResultCommand.ExecuteAsync(result));
+        Assert.Equal(chapter.PlainText.IndexOf('去'), workspace.CurrentLocator!.CharacterOffset);
+        var clear = Assert.Single(FindAll<Button>(panel), item => Equals(item.ToolTip, "清除搜索"));
+        var cross = Assert.IsType<System.Windows.Shapes.Path>(clear.Content);
+        var center = cross.TranslatePoint(new Point(cross.ActualWidth / 2, cross.ActualHeight / 2), clear);
+        Assert.InRange(Math.Abs(clear.ActualHeight / 2 - center.Y), 0, .5);
+        Assert.InRange(Math.Abs(clear.ActualWidth / 2 - center.X), 0, .5);
+        CaptureLayout(view, "search-sidebar", 2, new Size(((ColumnDefinition)view.FindName("SideColumn")).ActualWidth, 286));
+        var header = Assert.Single(FindAll<ToggleButton>(panel), item => item.DataContext is System.Windows.Data.CollectionViewGroup);
+        var excerpts = Assert.Single(FindAll<ItemsPresenter>(header.Parent));
+        header.IsChecked = false;
+        Layout(view, size);
+        Assert.Equal(Visibility.Collapsed, excerpts.Visibility);
+        header.IsChecked = true;
+        Layout(view, size);
+        Assert.Equal(Visibility.Visible, excerpts.Visibility);
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(view, size);
+        Assert.Empty(input.Text);
+        Assert.Equal(Visibility.Visible, placeholder.Visibility);
+        Assert.Empty(workspace.SearchResults);
+        Assert.Equal(Visibility.Collapsed, clear.Visibility);
+        ClickSearch();
+        input.SetCurrentValue(TextBox.TextProperty, "小路");
+        using (var source = new System.Windows.Interop.HwndSource(
+            new System.Windows.Interop.HwndSourceParameters("search-key-test") { WindowStyle = 0, Width = 1, Height = 1 }))
+        {
+            var key = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source,
+                0, System.Windows.Input.Key.Enter) { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent };
+            input.RaiseEvent(key);
+            Assert.True(key.Handled);
+            Await(workspace.SearchCommand.ExecutionTask!);
+            Assert.Equal(chapter.PlainText.IndexOf("小路", StringComparison.Ordinal), Assert.Single(workspace.SearchResults).CharacterOffset);
+        }
+        var inline = Assert.Single(FindAll<Button>(panel), item => Equals(item.ToolTip, "搜索"));
+        Assert.Same(workspace.SearchCommand, inline.Command);
+        input.SetCurrentValue(TextBox.TextProperty, "车站");
+        inline.Command.Execute(null);
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Await(workspace.SearchCommand.ExecutionTask!);
+        Assert.Empty(workspace.SearchResults);
+        input.SetCurrentValue(TextBox.TextProperty, "不存在的关键词");
+        ClickSearch();
+        Assert.Empty(workspace.SearchResults);
+        Assert.Contains(FindAll<TextBlock>(panel), item => item.Text.Contains("未找到") && item.Visibility == Visibility.Visible);
+    }
+
+    private static void VerifyFullScreenViewport()
+    {
+        var chapter = new BookChapter("one", "第一章　山路", 0,
+            Enumerable.Range(0, 32).Select(i => new StyledBlock(StyledBlockKind.Paragraph,
+                [new StyledTextSpan($"第{i + 1}段　清晨的山谷里还有薄雾。我们沿着溪水走下去，远处传来了列车的汽笛声。河对岸，站台上的灯刚刚熄灭。")])).ToArray());
+        var book = new BookDocument("山间来信", BookFormat.Txt, [chapter], chapter.PlainText.Length);
+        var settings = new AppSettings();
+        settings.Appearance.ViewMode = ReaderViewMode.Page;
+        var workspace = new WorkspaceViewModel(null!, null!, new MemorySettingsStore(),
+            new InMemorySession(book, chapter.Key), null!, settings)
+            { CurrentDocument = book, CurrentChapter = chapter, CurrentPage = PageKind.Reader };
+        var view = new ReaderView { DataContext = workspace };
+        var size = new Size(1440, 900);
+        view.SetReadingMode(true);
+        Layout(view, size);
+        view.SetSidePanelVisible(false);
+        var reader = (FlowDocumentReader)view.FindName("Reader");
+        var normalHeight = reader.ActualHeight;
+        workspace.IsFullScreen = true;
+        foreach (var visible in new[] { false, true })
+        {
+            view.ToolbarVisible = visible;
+            Layout(view, size);
+            Assert.Equal(size.Height, reader.ActualHeight);
+            Assert.Equal(size.Width, reader.ActualWidth);
+            if (!visible) CaptureLayout(view, "reader-fullscreen");
+            else Assert.Equal(48, ((Border)view.FindName("ReaderFooterPanel")).ActualHeight);
+        }
+        workspace.IsFullScreen = false;
+        Layout(view, size);
+        Assert.Equal(normalHeight, reader.ActualHeight);
+    }
+
+    private static void VerifyFullScreenWindow()
+    {
+        var chapter = new BookChapter("one", "正文", 0,
+            [new StyledBlock(StyledBlockKind.Paragraph, [new StyledTextSpan("全屏测试")])]);
+        var document = new BookDocument("测试", BookFormat.Txt, [chapter], chapter.PlainText.Length);
+        var workspace = new WorkspaceViewModel(null!, null!, new MemorySettingsStore(),
+            new InMemorySession(document, chapter.Key), null!, new AppSettings())
+            { CurrentPage = PageKind.Reader, CurrentDocument = document, CurrentChapter = chapter };
+        var host = CreateHiddenHost(workspace);
+        try
+        {
+            host.SetChromeVisible(false);
+            Layout(host, new Size(host.Width, host.Height));
+            var handle = new System.Windows.Interop.WindowInteropHelper(host).Handle;
+            var screen = System.Windows.Forms.Screen.FromHandle(handle);
+            var modes = new WindowModeController(host, workspace, new MonitorService(host), null!);
+            var previousTopmost = host.Topmost;
+            var previousPanel = host.ReaderSidePanelVisible;
+            var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(host);
+            Assert.True(GetWindowRect(handle, out var previousBounds));
+            var previousCorners = chrome.CornerRadius;
+            var previousResizeBorder = chrome.ResizeBorderThickness;
+            modes.ToggleFullScreen();
+            Assert.True(workspace.IsFullScreen);
+            Assert.True(GetWindowRect(handle, out var bounds));
+            Assert.Equal(screen.Bounds, System.Drawing.Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom));
+            Assert.Equal(new CornerRadius(0), chrome.CornerRadius);
+            Assert.Equal(new Thickness(0), chrome.ResizeBorderThickness);
+            modes.ToggleFullScreen();
+            Assert.False(workspace.IsFullScreen);
+            Assert.Equal(previousCorners, chrome.CornerRadius);
+            Assert.Equal(previousResizeBorder, chrome.ResizeBorderThickness);
+            Assert.True(GetWindowRect(handle, out var restoredBounds));
+            Assert.Equal(previousBounds, restoredBounds);
+            Assert.Equal(previousTopmost, host.Topmost);
+            Assert.Equal(previousPanel, host.ReaderSidePanelVisible);
+        }
+        finally { CloseHiddenHost(host); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr handle, out NativeBounds bounds);
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct NativeBounds { public int Left, Top, Right, Bottom; }
+
+    private static void CaptureLayout(FrameworkElement frame, string name, int scale = 1, Size? size = null)
+    {
+        if (Environment.GetEnvironmentVariable("YREADER_QA_OUTPUT") is not { Length: > 0 } output) return;
+        var area = size ?? frame.RenderSize;
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(area.Width * scale),
+            (int)(area.Height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bitmap.Render(frame);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(output, name + ".png"));
+        encoder.Save(file);
+    }
+
+    private static void VerifySearchResults()
+    {
+        var chapter = new BookChapter("start", "第一章", 0,
+            [new StyledBlock(StyledBlockKind.Paragraph, [new StyledTextSpan("穿过山谷。")])]);
+        var book = new BookDocument("测试", BookFormat.Txt, [chapter], 5);
+        var workspace = new WorkspaceViewModel(null!, null!, new MemorySettingsStore(),
+            new InMemorySession(book, chapter.Key), null!, new AppSettings())
+            { CurrentDocument = book, CurrentChapter = chapter, CurrentPage = PageKind.Reader, SearchQuery = "山谷" };
+        var view = new ReaderView { DataContext = workspace };
+        view.SetReadingMode(true);
+        view.ToggleAuxiliaryPanel("Search");
+        var panel = (Grid)view.FindName("SearchPanel");
+        foreach (var context in new[] { "穿过山谷。", "山谷的另一端。" })
+        {
+            workspace.SearchResults.Clear();
+            workspace.SearchResults.Add(new SearchResult(Guid.Empty, chapter.Key, chapter.Title, 0, context, .2));
+            Layout(view, new Size(640, 400));
+            // A WPF TextBlock with formatted runs may leave its plain Text property empty.
+            // Compare the content the user sees, including both sides of the highlighted match.
+            var result = Assert.Single(FindAll<TextBlock>(panel), block =>
+                string.Concat(block.Inlines.OfType<Run>().Select(run => run.Text)) == context);
+            Assert.True(result.ActualHeight > 0 && result.ActualWidth > 0);
+            Assert.Contains(result.Inlines.OfType<Run>(), run => run.Text == "山谷" && run.FontWeight == FontWeights.SemiBold);
+        }
+        FindAll<Button>(panel).Single(button => Equals(button.ToolTip, "清除搜索"))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Empty(workspace.SearchQuery);
+        Assert.Empty(workspace.SearchResults);
+    }
+
+    private static void VerifySectionLinks(UserControl page, string section, string linksName, string scrollName)
+    {
+        var scroll = (ScrollViewer)page.FindName(scrollName);
+        var buttons = ((Panel)page.FindName(linksName)).Children.OfType<Button>().ToArray();
+        foreach (var width in new[] { 640, 420 })
+        {
+            var size = new Size(width, 358);
+            Layout(page, size);
+            // The visible captions shorten at narrow widths. The accessible names stay the same.
+            var link = buttons.Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == section);
+            var heading = FindAll<TextBlock>(scroll).Single(text => text.Text == section);
+            Assert.True(heading.TranslatePoint(default, scroll).Y > scroll.ViewportHeight);
+            link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout(page, size);
+            Assert.True(scroll.VerticalOffset > 0);
+            Assert.InRange(heading.TranslatePoint(default, scroll).Y, -1, 40);
+            buttons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout(page, size);
+            Assert.InRange(scroll.VerticalOffset, 0, 1);
+        }
+    }
+
+    private static void VerifyShelfFilters(LibraryView shelf, BookRecord first)
+    {
+        var size = new Size(420, 358);
+        Layout(shelf, size);
+        var list = (ListBox)shelf.FindName("BookList");
+        var search = (TextBox)shelf.FindName("TitleSearch");
+        var filter = Find<ComboBox>(shelf)!;
+        var clear = (Button)shelf.FindName("ClearTitle");
+        filter.SetCurrentValue(Selector.SelectedValueProperty, "TXT");
+        search.SetCurrentValue(TextBox.TextProperty, first.Title);
+        Layout(shelf, size);
+        Assert.Same(first, Assert.Single(list.Items.Cast<BookRecord>()));
+        Assert.Equal(Visibility.Visible, clear.Visibility);
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(shelf, size);
+        Assert.Empty(search.Text);
+        Assert.Equal("TXT", filter.SelectedValue);
+        Assert.Equal(2, list.Items.Count);
+        Assert.Equal(Visibility.Collapsed, clear.Visibility);
+
+        search.SetCurrentValue(TextBox.TextProperty, first.Title);
+        filter.SetCurrentValue(Selector.SelectedValueProperty, "EPUB");
+        Layout(shelf, size);
+        Assert.Empty(list.Items);
+        var reset = FindAll<Button>(shelf).Single(button => Equals(button.Content, "清除搜索和筛选"));
+        Assert.True(reset.ActualWidth > 0);
+        reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(shelf, size);
+        Assert.Empty(search.Text);
+        Assert.Equal("全部", filter.SelectedValue);
+        Assert.Equal(2, list.Items.Count);
+        Assert.Equal(Visibility.Visible, list.Visibility);
+    }
+
+    private static void VerifyShelfAction(LibraryView shelf, BookRecord book, System.Windows.Input.ICommand expected)
+    {
+        var list = (ListBox)shelf.FindName("BookList");
+        foreach (var width in new[] { 640, 320 })
+        {
+            Layout(shelf, new Size(width, 358));
+            var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromItem(book));
+            var action = FindAll<Button>(row).Single(button => ReferenceEquals(button.CommandParameter, book));
+            Assert.Same(expected, action.Command);
+            Assert.True(action.IsEnabled && action.ActualWidth > 0);
+            var title = FindAll<TextBlock>(row).Single(text => text.Text == book.Title);
+            Assert.True(title.ActualWidth > 0);
+            var left = action.TranslatePoint(default, shelf).X;
+            Assert.InRange(left, title.TranslatePoint(default, shelf).X + title.ActualWidth, width - action.ActualWidth);
+        }
+    }
+
+    private static void VerifyShelfPrivacy(WorkspaceViewModel workspace)
+    {
+        // Reuse the isolated fixture. No Show(), application startup, global keys or tray registration.
+        var window = new Yreader.App.MainWindow(workspace);
+        var frame = (FrameworkElement)window.Content;
+        var size = new Size(1120, 700);
+        Layout(frame, size);
+        var library = FindAll<LibraryView>(frame).Single();
+        var setting = FindAll<SettingsView>(frame).Single();
+        var toggle = (CheckBox)setting.FindName("ShowCoversOption");
+        var art = (Image)library.FindName("ShelfArt");
+        var list = (ListBox)library.FindName("BookList");
+        var artOption = workspace.Settings.Appearance.ShowChapterArt;
+        var count = workspace.FilteredBooks.Count;
+        Assert.True(count >= 2);
+        Assert.False(workspace.Settings.ShowBookCovers);
+        Assert.Equal(Visibility.Collapsed, art.Visibility);
+        Assert.Contains(FindAll<TextBlock>(list), t => t.Text == workspace.FilteredBooks[0].Title);
+        Assert.DoesNotContain(FindAll<ShelfCover>(list), c => c.Visibility == Visibility.Visible);
+        Capture("shelf-private");
+
+        Await(workspace.NavigateCommand.ExecuteAsync("Settings"));
+        Layout(frame, size);
+        Assert.False(toggle.IsChecked);
+        Capture("settings");
+        var click = (System.Windows.Automation.Provider.IToggleProvider)
+            new System.Windows.Automation.Peers.CheckBoxAutomationPeer(toggle);
+        click.Toggle();
+        Layout(frame, size);
+        Assert.True(workspace.Settings.ShowBookCovers, "Enabling the cover switch must update the shelf before leaving Settings.");
+        Await(workspace.NavigateCommand.ExecuteAsync("Library"));
+        Layout(frame, size);
+        Capture("shelf-illustrated");
+        Assert.True(art.Visibility == Visibility.Visible,
+            $"Art hidden at {library.ActualWidth}x{library.ActualHeight}, covers={workspace.ShowBookCovers}, tooltip={((Button)library.FindName("ToggleCovers")).ToolTip}, grid={workspace.LibraryGridView}");
+        Assert.Contains(FindAll<ShelfCover>(list), c => c.Visibility == Visibility.Visible && c.ActualWidth > 0);
+        Await(workspace.ToggleDarkThemeCommand.ExecuteAsync(null));
+        Layout(frame, size);
+        Capture("shelf-night");
+        Await(workspace.SetLibraryLayoutCommand.ExecuteAsync("List"));
+        Layout(frame, size);
+        Assert.False(workspace.LibraryGridView);
+        Assert.Contains(FindAll<ShelfCover>(list), c => c.Visibility == Visibility.Visible && c.ActualWidth > 0);
+        Await(workspace.SetLibraryLayoutCommand.ExecuteAsync("Grid"));
+        Layout(frame, size);
+        Assert.True(workspace.LibraryGridView);
+        ((Button)library.FindName("ToggleCovers")).Command.Execute(null);
+        Layout(frame, size);
+        Assert.False(workspace.Settings.ShowBookCovers);
+        Assert.False(toggle.IsChecked);
+        Assert.Equal(Visibility.Collapsed, art.Visibility);
+        Assert.DoesNotContain(FindAll<ShelfCover>(list), c => c.Visibility == Visibility.Visible);
+        Assert.Equal(artOption, workspace.Settings.Appearance.ShowChapterArt);
+        Assert.Equal(count, workspace.FilteredBooks.Count);
+        Capture("shelf-private-night");
+        Assert.True(workspace.LibraryGridView); // Privacy temporarily overrides, but preserves, the layout.
+        Await(workspace.SelectShelfSectionCommand.ExecuteAsync("最近阅读"));
+        Layout(frame, size);
+        Assert.Equal(2, workspace.FilteredBooks.Count);
+        Assert.DoesNotContain(FindAll<ShelfCover>(list), c => c.Visibility == Visibility.Visible);
+        Await(workspace.AddBookmarkCommand.ExecuteAsync(null));
+        Await(workspace.SelectShelfSectionCommand.ExecuteAsync("书签"));
+        Layout(frame, size);
+        var bookmarks = (ListBox)library.FindName("BookmarkList");
+        Assert.Single(workspace.ShelfBookmarks);
+        Assert.Equal(Visibility.Visible, bookmarks.Visibility);
+        Assert.DoesNotContain(FindAll<ShelfCover>(bookmarks), c => c.Visibility == Visibility.Visible);
+        Await(workspace.SelectShelfSectionCommand.ExecuteAsync("书架"));
+        Layout(frame, size);
+        Assert.Equal(count, workspace.FilteredBooks.Count);
+        Await(workspace.NavigateCommand.ExecuteAsync("Guide"));
+        Layout(frame, size);
+        Capture("guide-night");
+        Await(workspace.ToggleDarkThemeCommand.ExecuteAsync(null));
+        Await(workspace.NavigateCommand.ExecuteAsync("Library"));
+
+
+        void Capture(string name) => CaptureLayout(frame, name);
+    }
+
+    private static void VerifyReadingRestart()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"yreader-resume-{Guid.NewGuid():N}");
+        var paths = new DataPathProvider(root, root);
+        paths.EnsureWritable();
+        var repository = new SqliteReadingRepository(paths);
+        Await(repository.InitializeAsync());
+        var store = new AtomicJsonSettingsStore(paths);
+        var parser = new TextBookParser();
+
+        WorkspaceViewModel Start()
+        {
+            var load = store.LoadAsync();
+            Await(load);
+            var workspace = new WorkspaceViewModel(repository, new NoOpIndex(), store, new ReaderSession(parser, repository),
+                new LibraryImportService(repository, parser), load.GetAwaiter().GetResult());
+            Await(workspace.InitializeAsync());
+            return workspace;
+        }
+
+        static void Exit(Yreader.App.MainWindow host)
+        {
+            var type = typeof(Yreader.App.MainWindow);
+            var method = type.GetMethod("OnClosed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)!;
+            host.Closed -= (EventHandler)method.CreateDelegate(typeof(EventHandler), host);
+            var closed = new TaskCompletionSource();
+            host.Closed += (_, _) => closed.TrySetResult();
+            host.Close();
+            Await(closed.Task.WaitAsync(TimeSpan.FromSeconds(6)));
+        }
+
+        var first = Start();
+        Assert.Equal(PageKind.Library, first.CurrentPage);
+        var path = Path.Combine(root, "山间来信.txt");
+        File.WriteAllText(path, "第一章 出发\n清晨出发。\n第二章 归途\n" +
+            string.Join("\n", Enumerable.Range(1, 90).Select(i => $"我们沿着山路向前走，远处传来了第{i}声汽笛。")));
+        Await(first.ImportPathsAsync([path]));
+        var book = Assert.Single(first.Books);
+        first.Settings.Appearance.FontSize = 21;
+        first.Settings.Appearance.SingleLine = true;
+        first.Settings.Appearance.CharacterSpacing = 1;
+        first.Settings.Appearance.TextOpacity = .65;
+        first.Settings.Appearance.FontFamily = "Microsoft YaHei";
+        first.Settings.FirstUse.TransparentModeExplained = true;
+        var window = CreateHiddenHost(first);
+        Await(first.OpenBookCommand.ExecuteAsync(book));
+        var chapter = first.CurrentDocument!.Chapters.Last();
+        Await(first.SelectChapterCommand.ExecuteAsync(chapter));
+        Layout(window, new Size(window.Width, window.Height));
+        Await(window.RequestTransparentTextModeAsync());
+        window.Left = 185;
+        window.Top = 150;
+        window.Width = 410;
+        window.Height = 86;
+        window.Topmost = true;
+        Layout(window, new Size(410, 86));
+        var view = (ReaderView)window.FindName("ReaderContent");
+        var scroll = Find<ScrollViewer>(Find<FlowDocumentScrollViewer>((FlowDocumentReader)view.FindName("Reader"))!)!;
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight / 2);
+        Layout(window, new Size(410, 86));
+        var offset = view.CurrentCharacterOffset;
+        Assert.True(offset > 100);
+        Exit(window); // Exit before the normal two-second progress timer can fire.
+
+        var resumed = Start();
+        Assert.Equal(PageKind.Reader, resumed.CurrentPage);
+        Assert.Equal(book.Id, resumed.CurrentBook!.Id);
+        Assert.Equal(chapter.Key, resumed.CurrentChapter!.Key);
+        Assert.Equal(offset, resumed.CurrentLocator!.CharacterOffset);
+        var strip = CreateHiddenHost(resumed);
+        Layout(strip, new Size(strip.Width, strip.Height));
+        var stripView = (ReaderView)strip.FindName("ReaderContent");
+        Assert.Equal(new Rect(185, 150, 410, 86), new Rect(strip.Left, strip.Top, strip.Width, strip.Height));
+        Assert.False(strip.ChromeVisible);
+        Assert.False(strip.ReaderSidePanelVisible);
+        Assert.False(strip.ReaderToolbarVisible);
+        Assert.True(strip.Topmost);
+        Assert.Equal(0, ((RowDefinition)stripView.FindName("TopChromeRow")).Height.Value);
+        var reader = (FlowDocumentReader)stripView.FindName("Reader");
+        Assert.Equal(21, reader.Document.FontSize);
+        Assert.Equal(1, resumed.Settings.Appearance.CharacterSpacing);
+        Assert.Equal("Microsoft YaHei", resumed.Settings.Appearance.FontFamily);
+        Assert.Equal(.65, resumed.Settings.Appearance.TextOpacity);
+        var restoredScroll = Find<ScrollViewer>(Find<FlowDocumentScrollViewer>(reader)!)!;
+        Assert.True(restoredScroll.VerticalOffset > 0);
+        Assert.False(stripView.IsAutoReading);
+        Assert.Equal(reader.Document.LineHeight, reader.Height);
+        Assert.Equal(offset, stripView.CurrentCharacterOffset);
+        Assert.False(strip.IsIntroductionOpen);
+        Await(strip.RequestTransparentTextModeAsync());
+        strip.Topmost = false;
+        strip.SetReaderSidePanelVisible(false);
+        strip.Width = 760;
+        strip.Height = 440;
+        Await(resumed.SetReadingViewModeAsync(ReaderViewMode.Page));
+        Layout(strip, new Size(760, 440));
+        Exit(strip);
+
+        var normal = Start();
+        Assert.Equal(PageKind.Reader, normal.CurrentPage);
+        var normalWindow = CreateHiddenHost(normal, withModes: true);
+        Layout(normalWindow, new Size(normalWindow.Width, normalWindow.Height));
+        var normalView = (ReaderView)normalWindow.FindName("ReaderContent");
+        Assert.Equal(new Size(760, 440), new Size(normalWindow.Width, normalWindow.Height));
+        Assert.False(normalWindow.ReaderSidePanelVisible);
+        Assert.False(normalWindow.Topmost);
+        Assert.False(normalWindow.ChromeVisible);
+        Assert.Equal(48, ((RowDefinition)normalView.FindName("TopChromeRow")).Height.Value);
+        Assert.Equal(FlowDocumentReaderViewingMode.Page, ((FlowDocumentReader)normalView.FindName("Reader")).ViewingMode);
+        normalView.ToggleAuxiliaryPanel("Bookmarks");
+        ((ColumnDefinition)normalView.FindName("SideColumn")).Width = new GridLength(264);
+        Layout(normalWindow, new Size(760, 440));
+        normalWindow.ToggleFullScreen();
+        Assert.True(normal.IsFullScreen);
+        Exit(normalWindow);
+
+        var full = Start();
+        var fullWindow = CreateHiddenHost(full, withModes: true);
+        Layout(fullWindow, new Size(fullWindow.Width, fullWindow.Height));
+        Assert.True(full.IsFullScreen);
+        Assert.False(fullWindow.ReaderSidePanelVisible);
+        Assert.True(fullWindow.Topmost);
+        fullWindow.ToggleFullScreen();
+        Layout(fullWindow, new Size(fullWindow.Width, fullWindow.Height));
+        Assert.True(fullWindow.ReaderSidePanelVisible);
+        Assert.False(fullWindow.Topmost);
+        Assert.Equal(new Size(760, 440), new Size(fullWindow.Width, fullWindow.Height));
+        var fullView = (ReaderView)fullWindow.FindName("ReaderContent");
+        Assert.Equal(264, ((ColumnDefinition)fullView.FindName("SideColumn")).ActualWidth);
+        Assert.Equal(Visibility.Visible, ((Grid)fullView.FindName("BookmarksPanel")).Visibility);
+        Await(full.NavigateCommand.ExecuteAsync("Settings"));
+        Exit(fullWindow);
+
+        foreach (var page in new[] { "Guide", "Library" })
+        {
+            var shelf = Start();
+            Assert.Equal(PageKind.Library, shelf.CurrentPage);
+            Assert.Null(shelf.CurrentBook);
+            Assert.True(shelf.CanContinueReading);
+            var host = CreateHiddenHost(shelf);
+            Await(shelf.ContinueReadingCommand.ExecuteAsync(null));
+            Await(shelf.NavigateCommand.ExecuteAsync(page));
+            Exit(host);
+        }
+
+        var last = Start();
+        Assert.Equal(PageKind.Library, last.CurrentPage);
+        var lastHost = CreateHiddenHost(last);
+        Await(last.ContinueReadingCommand.ExecuteAsync(null));
+        Layout(lastHost, new Size(lastHost.Width, lastHost.Height));
+        Exit(lastHost);
+        // A former monitor may no longer exist. Keep the restored window reachable.
+        var saved = last.Settings.LastReading!;
+        last.Settings.LastReading = saved with { Left = -90000, Top = -90000, Maximized = true };
+        Await(store.SaveAsync(last.Settings));
+        var maximized = Start();
+        var large = CreateHiddenHost(maximized);
+        Assert.Equal(WindowState.Maximized, large.WindowState);
+        large.ToggleMaximizeWindow();
+        Layout(large, new Size(large.Width, large.Height));
+        Assert.Equal(WindowState.Normal, large.WindowState);
+        Assert.Contains(new MonitorService(large).GetMonitors(), m =>
+            new Rect(m.WorkLeft, m.WorkTop, m.WorkWidth, m.WorkHeight).Contains(new Point(large.Left, large.Top)));
+        Exit(large);
+        var otherPath = Path.Combine(root, "另一本书.txt");
+        File.WriteAllText(otherPath, "这是另一本书。");
+        Await(last.ImportPathsAsync([otherPath]));
+        var other = last.Books.Single(b => b.SourcePath == otherPath);
+        Await(repository.UpdateBookOpenedAsync(other.Id, .5, ReadingStatus.Reading));
+        var exact = Start();
+        Assert.Equal(book.Id, exact.CurrentBook!.Id);
+        Await(repository.RelinkBookAsync(book.Id, new ImportCandidate(Path.Combine(root, "missing.txt"),
+            book.Title, book.Format, book.FileSize, book.FileModifiedAt, book.Sha256!)));
+        var missing = Start();
+        Assert.Equal(PageKind.Library, missing.CurrentPage);
+        Assert.Null(missing.CurrentBook);
+        Assert.Contains("重新定位", missing.StatusMessage);
+    }
+
     private static void VerifyContinueReading()
     {
         // Isolated database, real importer/parser/session, detached GuideView. No user library or desktop window.
@@ -1091,15 +1795,29 @@ public sealed class ReaderLayoutIntegrationTests
         var guide = new GuideView { DataContext = workspace };
         var size = new Size(640, 400);
         Await(workspace.InitializeAsync());
+        var shelf = new LibraryView { DataContext = workspace };
+        Layout(shelf, size);
+        Assert.Equal(Visibility.Collapsed, ((ListBox)shelf.FindName("BookList")).Visibility);
+        var import = FindAll<Button>(shelf).Single(b => Equals(b.Content, "导入第一本书"));
+        Assert.Same(workspace.ImportBooksCommand, import.Command);
+        Assert.True(import.ActualWidth > 0);
+        VerifySectionLinks(guide, "隐藏与安全恢复", "GuideLinks", "GuideScroll");
+        VerifySectionLinks(new SettingsView { DataContext = workspace }, "快捷键", "SettingsLinks", "SettingsScroll");
         Layout(guide, size);
         var continueButton = FindAll<Button>(guide).Single(button => Equals(button.Content, "继续阅读"));
         Assert.False(workspace.CanContinueReading);
         Assert.False(workspace.ContinueReadingCommand.CanExecute(null));
         Assert.Equal(Visibility.Collapsed, continueButton.Visibility);
 
-        var firstPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "continue-first.txt");
-        var lastPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "continue-last.txt");
-        var unreadPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "continue-unread.txt");
+        string Fixture(string original, string title)
+        {
+            var path = Path.Combine(root, title + ".txt");
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", original), path);
+            return path;
+        }
+        var firstPath = Fixture("continue-first.txt", "夜航札记");
+        var lastPath = Fixture("continue-last.txt", "山间来信");
+        var unreadPath = Fixture("continue-unread.txt", "北方小镇");
         Await(workspace.ImportPathsAsync([firstPath, lastPath]));
         Assert.True(workspace.HasBooks);
         Assert.False(workspace.CanContinueReading); // Importing alone must not reveal the button.
@@ -1107,6 +1825,8 @@ public sealed class ReaderLayoutIntegrationTests
         Assert.Null(workspace.CurrentBook);
         var first = workspace.Books.Single(book => book.SourcePath == firstPath);
         var last = workspace.Books.Single(book => book.SourcePath == lastPath);
+        VerifyShelfFilters(shelf, first);
+        VerifyShelfAction(shelf, first, workspace.OpenBookCommand);
         Await(workspace.OpenBookCommand.ExecuteAsync(first));
         Layout(guide, size);
         Assert.True(workspace.CanContinueReading);
@@ -1117,6 +1837,8 @@ public sealed class ReaderLayoutIntegrationTests
         Await(session.MoveToAsync(chapter.Key, 8));
         Await(workspace.NavigateCommand.ExecuteAsync("Library"));
         Await(workspace.ImportPathsAsync([unreadPath]));
+
+        VerifyShelfPrivacy(workspace);
 
         // Make the order deterministic, even on a filesystem/clock with coarse timestamp resolution.
         using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={paths.DatabasePath}"))
@@ -1147,6 +1869,10 @@ public sealed class ReaderLayoutIntegrationTests
         var missing = new WorkspaceViewModel(repository, new NoOpIndex(), store,
             new ReaderSession(parser, repository), importer, new AppSettings());
         Await(missing.InitializeAsync());
+        shelf.DataContext = missing;
+        var unavailable = missing.Books.Single(book => book.Id == last.Id);
+        Assert.False(unavailable.SourceAvailable);
+        VerifyShelfAction(shelf, unavailable, missing.RelinkBookCommand);
         Assert.True(missing.CanContinueReading);
         Await(missing.ContinueReadingCommand.ExecuteAsync(null));
         Assert.Null(missing.CurrentBook);

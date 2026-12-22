@@ -3,7 +3,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Runtime.InteropServices;
 using Yreader.Core.Services;
@@ -12,44 +11,23 @@ namespace Yreader.App.Fonts;
 
 public sealed record FontChoice(ReaderFont Font, bool Reported, bool Candidate)
 {
-    public override string ToString() => $"{Font.Name} · {(Reported ? "来源应用报告" : Candidate ? "相近替代" : "其他可选字体")} · {Font.Availability}";
+    public string DisplayName => Font.Name.Equals(Font.Family, StringComparison.OrdinalIgnoreCase) ? Font.Name : $"{Font.Name}   {Font.Family}";
+    public string Description => $"{(Reported ? "来源应用报告" : Candidate ? "相近替代" : "其他可选字体")} · {Font.Availability}";
+    internal static string SearchKey(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+    internal bool Matches(string key) => SearchKey(Font.Name).Contains(key, StringComparison.OrdinalIgnoreCase)
+        || SearchKey(Font.Family).Contains(key, StringComparison.OrdinalIgnoreCase)
+        || ReaderFontCatalog.NormalizeName(Font.Name).Contains(key, StringComparison.OrdinalIgnoreCase);
+    public override string ToString() => $"{Font.Name} · {Description}";
 }
 
 /// <summary>Independent non-activating card: it never expands the hidden reader or its library.</summary>
-public sealed class FontMatchWindow : Window
+public sealed partial class FontMatchWindow : Window
 {
-    private readonly StackPanel _body = new() { Margin = new Thickness(16, 12, 16, 14) };
-    private readonly TextBlock _message = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new(0, 8, 0, 0) };
-    private readonly TextBlock _recognition = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new(0, 0, 0, 6) };
-    private readonly TextBox _coverageText = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 92,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 11, BorderThickness = new(0), Background = Brushes.Transparent };
-    private readonly Expander _coverage = new() { Header = "查看备用字体与具体缺字", Visibility = Visibility.Collapsed, FontSize = 11, Margin = new(0, 6, 0, 0) };
-    private readonly WrapPanel _suggestions = new() { Visibility = Visibility.Collapsed, Margin = new(0, 6, 0, 0) };
-    private readonly ComboBox _groups = new() { MinHeight = 28, MaxDropDownHeight = 170, Margin = new(0, 6, 0, 0) };
-    private readonly ComboBox _fonts = new() { MinHeight = 30, MaxDropDownHeight = 230 };
-    private readonly TextBox _size = new() { Width = 56, TextAlignment = TextAlignment.Center, Padding = new(3), VerticalContentAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _preview = new() { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new(0, 5, 0, 2) };
-    private readonly Image _source = new() { Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Border _sourceClip = new() { ClipToBounds = true, MaxHeight = 62, Margin = new(0, 3, 0, 3) };
-    private readonly Button _apply = new() { Content = "应用", MinWidth = 68, Padding = new(12, 6, 12, 6) };
-    private readonly Button _reselect = new() { Content = "重选", Padding = new(8, 6, 8, 6), Margin = new(7, 0, 0, 0) };
-    private readonly Button _undo = new() { Content = "撤销", Padding = new(8, 6, 8, 6), Margin = new(7, 0, 0, 0), Visibility = Visibility.Collapsed };
-    private readonly CheckBox _applyFont = new() { Content = "字体", IsChecked = true, Margin = new(0, 8, 16, 0) };
-    private readonly CheckBox _applySize = new() { Content = "字号", IsChecked = true, Margin = new(0, 8, 0, 0) };
-    private readonly CheckBox _applyLineHeight = new() { Content = "行距", IsChecked = false, IsEnabled = false, Margin = new(16, 8, 0, 0) };
-    private readonly CheckBox _applyWeight = new() { Content = "粗细", IsChecked = false, Margin = new(16, 8, 0, 0) };
-    private readonly ComboBox _weight = new() { MinWidth = 128, SelectedValuePath = "Tag" };
-    private readonly TextBox _lineHeight = new() { Width = 56, TextAlignment = TextAlignment.Center, Padding = new(3), VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = false };
-    private readonly Button _spacingMinus = new() { Content = "−", Padding = new(8, 2, 8, 2), IsEnabled = false };
-    private readonly Button _spacingPlus = new() { Content = "+", Padding = new(8, 2, 8, 2), IsEnabled = false };
-    private readonly TextBlock _spacingMessage = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new(0, 7, 0, 0) };
-    private readonly Image _spacingSource = new() { Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly FlowDocumentScrollViewer _spacingPreview = new() { Height = 125, IsToolBarVisible = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
-    private readonly Expander _spacingComparison = new() { Header = "查看四行行距对照", Margin = new(0, 6, 0, 0), FontSize = 11, Visibility = Visibility.Collapsed };
     private LineSpacingEstimate? _spacingEstimate;
     private string? _spacingScaleKey;
     private bool _spacingAvailable;
-    private readonly ProgressBar _progress = new() { Height = 3, Minimum = 0, Maximum = 1, Visibility = Visibility.Collapsed, Margin = new(0, 10, 0, 0) };
+    private double? _sourcePitch;
+    private bool _manualCharacterSpacing;
     private readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(140) };
     private readonly List<FontMatchCandidate> _candidates = [];
     private readonly FontEscapeShortcut _escapeShortcut;
@@ -59,7 +37,6 @@ public sealed class FontMatchWindow : Window
     private bool _busy = true;
     private bool _downloading;
     private bool _committed;
-    private double _previewRatio = 1;
     private readonly Dictionary<UIElement, Visibility> _downloadVisibility = [];
     public string? ReportedFamily { get; private set; }
 
@@ -71,17 +48,20 @@ public sealed class FontMatchWindow : Window
     public event Action? DragCompleted;
     public event Action? RecommendRequested;
     public bool HasUserPosition { get; private set; }
-    public ReaderFont? SelectedFont => (_fonts.SelectedItem as FontChoice)?.Font;
+    public ReaderFont? SelectedFont => _fonts.SelectedItem?.Font;
     public FontTextGroup? SelectedGroup => _groups.SelectedItem as FontTextGroup;
     public bool ApplyFont => _applyFont.IsChecked == true;
     public bool ApplySize => _applySize.IsChecked == true;
     public bool ApplyLineHeight => _applyLineHeight.IsChecked == true;
+    public bool ApplyCharacterSpacing => _applyCharacterSpacing.IsChecked == true;
+    public double SelectedCharacterSpacing => double.TryParse(_characterSpacing.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) ? value : double.NaN;
     public bool ApplyWeight => _applyWeight.IsChecked == true;
     public int SelectedWeight => _weight.SelectedValue is int weight ? weight : 400;
     public bool CanMatchLineSpacing => _spacingAvailable;
     public double SelectedLineHeight => double.TryParse(_lineHeight.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) ? value : double.NaN;
     public ReadingMatchFields SelectedFields => (ApplyFont ? ReadingMatchFields.Font : 0) | (ApplySize ? ReadingMatchFields.Size : 0)
-        | (ApplyLineHeight ? ReadingMatchFields.LineHeight : 0) | (ApplyWeight ? ReadingMatchFields.Weight : 0);
+        | (ApplyLineHeight ? ReadingMatchFields.LineHeight : 0) | (ApplyWeight ? ReadingMatchFields.Weight : 0)
+        | (ApplyCharacterSpacing ? ReadingMatchFields.CharacterSpacing : 0);
     public string SpacingText => _spacingMessage.Text;
     public bool IsDownloading => _downloading;
     public bool IsBusy => _busy;
@@ -94,107 +74,56 @@ public sealed class FontMatchWindow : Window
 
     public FontMatchWindow()
     {
-        _escapeShortcut = new FontEscapeShortcut(this, Close);
-        Title = "匹配字体与行距";
-        Width = 380;
-        SizeToContent = SizeToContent.Height;
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        ShowInTaskbar = false;
-        ShowActivated = false;
-        Topmost = true;
-        Background = Brushes.Transparent;
-        AllowsTransparency = true;
-        var panel = new Border { CornerRadius = new(8), BorderThickness = new(1), Padding = new(0), Child = _body };
-        panel.SetResourceReference(Border.BackgroundProperty, "InputBrush");
-        panel.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-        SetResourceReference(ForegroundProperty, "TextPrimaryBrush");
-        Content = panel;
-        var heading = new DockPanel { Name = "FontMatchDragHandle", Margin = new(0, 0, 0, 10), Background = Brushes.Transparent,
-            Cursor = Cursors.Arrow, ToolTip = "拖动可移动此卡片" };
-        var close = new Button { Content = "×", ToolTip = "关闭（Esc）", FontSize = 17, Padding = new(5, 0, 5, 0), Background = Brushes.Transparent, BorderThickness = new(0), HorizontalAlignment = HorizontalAlignment.Right };
-        close.Click += (_, _) => Close();
-        DockPanel.SetDock(close, Dock.Right);
-        heading.Children.Add(close);
-        heading.Children.Add(new TextBlock { Text = "匹配字体与行距", FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-        heading.MouseLeftButtonDown += (_, e) =>
+        InitializeComponent();
+        _escapeShortcut = new FontEscapeShortcut(this, Escape);
+        CloseCard.Click += (_, _) => Close();
+        FontMatchDragHandle.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ChangedButton != MouseButton.Left) return;
+            if (e.ChangedButton != MouseButton.Left || Guides.IsMouseOver || CloseCard.IsMouseOver) return;
             HasUserPosition = true;
             e.Handled = true;
             try { DragMove(); }
-            catch (InvalidOperationException) { /* The button may be released before the native move loop starts. */ }
+            catch (InvalidOperationException) { /* Button released before the native move loop started. */ }
             finally { DragCompleted?.Invoke(); }
         };
-        close.Cursor = Cursors.Arrow;
-        _body.Children.Add(heading);
-        _groups.Visibility = Visibility.Collapsed;
-        _body.Children.Add(_groups);
-        _body.Children.Add(_recognition);
-        _body.Children.Add(_fonts);
-        _sourceClip.Child = _source;
-        _body.Children.Add(new TextBlock { Text = "原图 · 局部原始像素", FontSize = 10, Margin = new(0, 8, 0, 0), Opacity = .65 });
-        _body.Children.Add(_sourceClip);
-        _body.Children.Add(_preview);
-        var controls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 7, 0, 0) };
-        controls.Children.Add(new TextBlock { Text = "阅读字号", FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 13, 0) });
-        var minus = new Button { Content = "−", Padding = new(8, 2, 8, 2) };
-        var plus = new Button { Content = "+", Padding = new(8, 2, 8, 2) };
-        minus.Click += (_, _) => Nudge(-.5);
-        plus.Click += (_, _) => Nudge(.5);
-        controls.Children.Add(minus); controls.Children.Add(_size); controls.Children.Add(plus);
-        _body.Children.Add(controls);
-        var checks = new StackPanel { Orientation = Orientation.Horizontal };
-        checks.Children.Add(_applyFont); checks.Children.Add(_applySize); checks.Children.Add(_applyLineHeight); checks.Children.Add(_applyWeight);
-        _body.Children.Add(checks);
-        var weightControls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 7, 0, 0) };
-        weightControls.Children.Add(new TextBlock { Text = "粗细（手动对照）", FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 13, 0) });
+        Minus.Click += (_, _) => Nudge(-.5);
+        Plus.Click += (_, _) => Nudge(.5);
+        PitchMinus.Click += (_, _) => NudgeCharacterSpacing(-.1);
+        PitchPlus.Click += (_, _) => NudgeCharacterSpacing(.1);
+        UseSourcePitch.Click += (_, _) =>
+        {
+            _manualCharacterSpacing = false;
+            _applyCharacterSpacing.IsChecked = true;
+            _committed = false;
+            ChoiceChanged?.Invoke();
+        };
+        _spacingMinus.Click += (_, _) => NudgeSpacing(-.05);
+        _spacingPlus.Click += (_, _) => NudgeSpacing(.05);
+        Recommend.Click += (_, _) => RecommendRequested?.Invoke();
+        OnlySize.Click += (_, _) => SelectSizeOnly();
+        Guides.Click += (_, _) => UpdateRules();
+        _spacingPreview.AddHandler(ScrollViewer.ScrollChangedEvent,
+            new ScrollChangedEventHandler((_, e) => PreviewRules.RenderTransform = new TranslateTransform(0, -e.VerticalOffset)));
         string[] weightNames = ["极细", "特细", "细", "常规", "中等", "半粗", "粗", "特粗", "极粗"];
         for (var index = 0; index < weightNames.Length; index++)
             _weight.Items.Add(new ComboBoxItem { Content = $"{(index + 1) * 100} · {weightNames[index]}", Tag = (index + 1) * 100 });
         _weight.SelectedValue = 400;
-        weightControls.Children.Add(_weight);
-        _body.Children.Add(weightControls);
-        var spacingControls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 7, 0, 0) };
-        spacingControls.Children.Add(new TextBlock { Text = "行高倍数（0.5–3）", FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 13, 0) });
-        _spacingMinus.Click += (_, _) => NudgeSpacing(-.05);
-        _spacingPlus.Click += (_, _) => NudgeSpacing(.05);
-        spacingControls.Children.Add(_spacingMinus); spacingControls.Children.Add(_lineHeight); spacingControls.Children.Add(_spacingPlus);
-        _body.Children.Add(spacingControls);
-        _body.Children.Add(_spacingMessage);
-        var comparisons = new StackPanel();
-        comparisons.Children.Add(new TextBlock { Text = "目标原图（可滚动）", Margin = new(0, 4, 0, 4) });
-        comparisons.Children.Add(new ScrollViewer { Content = _spacingSource, Height = 125, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
-        comparisons.Children.Add(new TextBlock { Text = "阅读效果（段距保持原值）", Margin = new(0, 6, 0, 4) });
-        comparisons.Children.Add(_spacingPreview);
-        _spacingComparison.Content = comparisons;
-        _body.Children.Add(_spacingComparison);
-        _body.Children.Add(_progress);
-        _body.Children.Add(_message);
-        _coverage.Content = _coverageText;
-        _coverageText.SetResourceReference(ForegroundProperty, "TextSecondaryBrush");
-        _body.Children.Add(_coverage);
-        var recommend = new Button { Content = "改用推荐中文字体", Padding = new(6, 4, 6, 4), Margin = new(0, 0, 6, 0) };
-        recommend.Click += (_, _) => RecommendRequested?.Invoke();
-        var onlySize = new Button { Content = "仅应用字号", Padding = new(6, 4, 6, 4) };
-        onlySize.Click += (_, _) => SelectSizeOnly();
-        _suggestions.Children.Add(recommend); _suggestions.Children.Add(onlySize);
-        _body.Children.Add(_suggestions);
-        var buttons = new WrapPanel { Margin = new(0, 12, 0, 0) };
-        _apply.SetResourceReference(BackgroundProperty, "Steel600Brush");
-        _apply.Foreground = Brushes.White;
         _apply.Click += (_, _) => InvokePrimary();
         _reselect.Click += (_, _) => ReselectRequested?.Invoke();
         _undo.Click += (_, _) => UndoRequested?.Invoke();
-        buttons.Children.Add(_apply); buttons.Children.Add(_reselect); buttons.Children.Add(_undo);
-        _body.Children.Add(buttons);
-        _body.Children.Add(new TextBlock { Text = "Esc 关闭", FontSize = 10, Opacity = .65, Margin = new(0, 7, 0, 0) });
-        _message.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         _previewTimer.Tick += (_, _) => { _previewTimer.Stop(); ChoiceChanged?.Invoke(); };
         _size.TextChanged += (_, _) => { if (!_updating) QueuePreview(); };
+        _characterSpacing.TextChanged += (_, _) =>
+        {
+            if (_updating) return;
+            _manualCharacterSpacing = true;
+            _applyCharacterSpacing.IsChecked = true;
+            QueuePreview();
+        };
+        _applyCharacterSpacing.Click += (_, _) => { _committed = false; ChoiceChanged?.Invoke(); };
         _lineHeight.TextChanged += (_, _) => { if (!_updating) { _applyLineHeight.IsChecked = true; QueuePreview(); } };
         _weight.SelectionChanged += (_, _) => { if (!_updating) { _applyWeight.IsChecked = true; QueuePreview(); } };
-        _fonts.SelectionChanged += (_, _) => { if (!_updating) { _committed = false; ChoiceChanged?.Invoke(); } };
+        _fonts.SelectionChanged += () => { if (!_updating) { _committed = false; ChoiceChanged?.Invoke(); } };
         _groups.SelectionChanged += (_, _) => { if (!_updating) { _committed = false; GroupChanged?.Invoke(); } };
         _applyFont.Click += (_, _) => { _committed = false; ChoiceChanged?.Invoke(); };
         _applySize.Click += (_, _) => { _committed = false; ChoiceChanged?.Invoke(); };
@@ -203,8 +132,19 @@ public sealed class FontMatchWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key == Key.Escape) { e.Handled = true; Close(); }
-            else if (key == Key.Enter && e.OriginalSource is not ComboBoxItem) { InvokePrimary(); e.Handled = true; }
+            if (key == Key.Escape) { e.Handled = true; Escape(); }
+            else if (_fonts.IsOpen) return;
+            else if (key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                _fonts.Open();
+            }
+            else if (key == Key.Enter && !_fonts.IsKeyboardFocusWithin && !_groups.IsDropDownOpen
+                && !_weight.IsDropDownOpen && e.OriginalSource is not (ComboBoxItem or ButtonBase))
+            {
+                InvokePrimary();
+                e.Handled = true;
+            }
         };
         IsVisibleChanged += (_, _) => { if (!IsVisible) _previewTimer.Stop(); };
         Closing += (_, _) => ParkOutsideCaptureArea();
@@ -212,8 +152,45 @@ public sealed class FontMatchWindow : Window
         SetBusy("正在分析鼠标附近的文字…");
     }
 
+    private void Escape()
+    {
+        if (_fonts.Dismiss()) return;
+        if (_groups.IsDropDownOpen) { _groups.IsDropDownOpen = false; return; }
+        if (_weight.IsDropDownOpen) { _weight.IsDropDownOpen = false; return; }
+        Close();
+    }
+
+    internal void FitWorkArea(double width, double height)
+    {
+        Width = Math.Min(956, Math.Max(320, width - 20));
+        SourceView.Height = Math.Clamp(height - 465, 78, 194);
+        ControlsView.MaxHeight = Math.Clamp(height - SourceView.Height - 355, 105, 285);
+    }
+
+    private void UpdateRules()
+    {
+        SourceRules.Visibility = PreviewRules.Visibility = Guides.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static void DrawRules(Canvas canvas, IEnumerable<double> offsets)
+    {
+        canvas.Children.Clear();
+        foreach (var offset in offsets)
+        {
+            var line = new System.Windows.Shapes.Line
+            {
+                X1 = 0, X2 = 980, Y1 = offset, Y2 = offset, StrokeThickness = 1, StrokeDashArray = new() { 3, 3 },
+                Opacity = .34, SnapsToDevicePixels = true
+            };
+            line.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Steel500Brush");
+            canvas.Children.Add(line);
+        }
+    }
+
     public async Task HideForCaptureAsync(CancellationToken token)
     {
+        _fonts.Dismiss();
+        _groups.IsDropDownOpen = _weight.IsDropDownOpen = false;
         _previewTimer.Stop();
         if (IsVisible)
         {
@@ -253,14 +230,14 @@ public sealed class FontMatchWindow : Window
     public void SetGroups(IReadOnlyList<FontTextGroup> groups, FontTextGroup? selected)
     {
         _updating = true;
-        _fonts.ItemsSource = null;
+        _fonts.SetChoices([]);
         _candidates.Clear();
         ReportedFamily = null;
         _recognition.Text = string.Empty;
         ShowCoverage(null);
         _groups.ItemsSource = groups;
         _groups.SelectedItem = selected;
-        _groups.Visibility = groups.Count > 1 || selected is null ? Visibility.Visible : Visibility.Collapsed;
+        _groups.Visibility = groups.Count > 1 || (groups.Count > 0 && selected is null) ? Visibility.Visible : Visibility.Collapsed;
         _updating = false;
     }
 
@@ -271,12 +248,13 @@ public sealed class FontMatchWindow : Window
         ReportedFamily = reportedFamily;
         _recognition.Text = reportedFamily is null ? "原字体未识别 · 以下提供相近替代字体"
             : $"来源应用报告：{reportedFamily} · 实际字形可能包含备用字体";
+        _recognition.Visibility = reportedFamily is null ? Visibility.Collapsed : Visibility.Visible;
+        FontHint.ToolTip = _recognition.Text;
         _candidates.Clear(); _candidates.AddRange(candidates);
         var choices = candidates.Select(c => c.Font).Concat(all).DistinctBy(f => f.Id)
             .Select(font => new FontChoice(font, reportedFamily is not null && ReaderFontCatalog.MatchesName(font.Family, reportedFamily),
                 candidates.Any(c => c.Font.Id == font.Id))).ToArray();
-        _fonts.ItemsSource = choices;
-        _fonts.SelectedItem = choices.FirstOrDefault();
+        _fonts.SetChoices(choices);
         if (candidates.FirstOrDefault() is { } candidate) _size.Text = candidate.Size.ToString("0.##", CultureInfo.CurrentCulture);
         _updating = false;
         _busy = false;
@@ -291,15 +269,14 @@ public sealed class FontMatchWindow : Window
     public void ReplaceDownloadedFont(ReaderFont font)
     {
         _updating = true;
-        var choices = _fonts.Items.Cast<FontChoice>().Select(item => item.Font.Id == font.Id ? item with { Font = font } : item).ToArray();
-        _fonts.ItemsSource = choices;
-        _fonts.SelectedItem = choices.FirstOrDefault(item => item.Font.Id == font.Id);
+        var choices = _fonts.Choices.Select(item => item.Font.Id == font.Id ? item with { Font = font } : item).ToArray();
+        _fonts.SetChoices(choices, font.Id);
         _updating = false;
     }
 
     public void SelectFont(ReaderFont font)
     {
-        _fonts.SelectedItem = _fonts.Items.Cast<FontChoice>().FirstOrDefault(choice => choice.Font.Id == font.Id);
+        _fonts.SelectedItem = _fonts.Choices.FirstOrDefault(choice => choice.Font.Id == font.Id);
     }
 
     public void SelectSizeOnly()
@@ -308,6 +285,7 @@ public sealed class FontMatchWindow : Window
         _applySize.IsChecked = true;
         _applyLineHeight.IsChecked = false;
         _applyWeight.IsChecked = false;
+        _applyCharacterSpacing.IsChecked = false;
         _committed = false;
         ChoiceChanged?.Invoke();
     }
@@ -318,6 +296,7 @@ public sealed class FontMatchWindow : Window
         _applySize.IsChecked = false;
         _applyLineHeight.IsChecked = true;
         _applyWeight.IsChecked = false;
+        _applyCharacterSpacing.IsChecked = false;
         _committed = false;
         ChoiceChanged?.Invoke();
     }
@@ -327,9 +306,40 @@ public sealed class FontMatchWindow : Window
         _applyFont.IsChecked = (fields & ReadingMatchFields.Font) != 0;
         _applySize.IsChecked = (fields & ReadingMatchFields.Size) != 0;
         _applyLineHeight.IsChecked = (fields & ReadingMatchFields.LineHeight) != 0;
+        _applyCharacterSpacing.IsChecked = (fields & ReadingMatchFields.CharacterSpacing) != 0;
         _applyWeight.IsChecked = (fields & ReadingMatchFields.Weight) != 0;
         _committed = false;
         ChoiceChanged?.Invoke();
+    }
+
+    public void SetCharacterPitch(double? pixels)
+    {
+        _sourcePitch = pixels is > 0 && double.IsFinite(pixels.Value) ? pixels : null;
+        _manualCharacterSpacing = false;
+        _applyCharacterSpacing.IsChecked = false;
+    }
+
+    private void NudgeCharacterSpacing(double delta)
+    {
+        var current = double.IsFinite(SelectedCharacterSpacing) ? SelectedCharacterSpacing : 0;
+        _characterSpacing.Text = Math.Clamp(current + delta, CharacterSpacingPolicy.Minimum, CharacterSpacingPolicy.Maximum)
+            .ToString("0.##", CultureInfo.CurrentCulture);
+    }
+
+    private void RefreshCharacterSpacing(double size, double dpi, double existingSpacing)
+    {
+        var matched = CharacterSpacingPolicy.TryMatch(_sourcePitch ?? double.NaN, size, dpi, out var proposed);
+        UseSourcePitch.Content = matched ? "按原图" : "手动";
+        UseSourcePitch.IsEnabled = matched && !_busy;
+        UseSourcePitch.ToolTip = matched ? "按原图的字中心距和当前字号计算，并勾选字距。"
+            : _sourcePitch is null ? "请框选至少四个连续汉字，也可以手动调节。" : "超出可调范围。请先调整字号。";
+        if (_manualCharacterSpacing) return;
+        _updating = true;
+        // If the requested gap goes out of range after changing font size, let validation
+        // stop Apply instead of silently substituting the current reader value.
+        var showEstimate = matched || (ApplyCharacterSpacing && double.IsFinite(proposed));
+        _characterSpacing.Text = (showEstimate ? proposed : existingSpacing).ToString("0.##", CultureInfo.CurrentCulture);
+        _updating = false;
     }
 
     public void SetSpacingEstimate(LineSpacingEstimate? estimate)
@@ -340,14 +350,18 @@ public sealed class FontMatchWindow : Window
         _applyLineHeight.IsEnabled = !_busy;
         _lineHeight.IsEnabled = !_busy;
         if (!_spacingAvailable) _applyLineHeight.IsChecked = false;
+        _spacingMessage.Visibility = Visibility.Visible;
         _spacingMessage.Text = estimate?.Reason ?? "自动行距待测量，可手动输入倍数。";
         _spacingComparison.Header = _spacingAvailable ? "查看四行行距对照" : "查看手动行高预览";
-        _spacingComparison.Visibility = Visibility.Visible;
+        PreviewTitle.Text = _spacingAvailable ? "阅读预览" : "手动预览 · 重复样本";
         _spacingPreview.Document = null;
     }
 
-    public LineSpacingLayoutResult RefreshSpacingPreview(FontSample sample, FontFamily? family, double size, double dpi, double existingMultiplier, int weight = 400)
+    public LineSpacingLayoutResult RefreshSpacingPreview(FontSample sample, FontFamily? family, double size, double dpi, double existingMultiplier,
+        int weight = 400, double existingSpacing = 0)
     {
+        RefreshCharacterSpacing(size, dpi, existingSpacing);
+        var spacing = ApplyCharacterSpacing ? SelectedCharacterSpacing : existingSpacing;
         var estimate = _spacingEstimate is { IsReliable: true } ? _spacingEstimate : null;
         var key = estimate is null ? "manual" : $"{estimate.PixelDistance:R}|{size:R}|{dpi:R}";
         if (_spacingScaleKey != key)
@@ -362,28 +376,58 @@ public sealed class FontMatchWindow : Window
         _applyLineHeight.IsEnabled = !_busy;
         _lineHeight.IsEnabled = !_busy;
         var multiplier = ApplyLineHeight ? SelectedLineHeight : existingMultiplier;
+        var cardDpi = VisualTreeHelper.GetDpi(this).DpiScaleY;
+        SourceMetric.Text = (_sourcePitch is { } pitchPx ? $"字中心距 {pitchPx:0.##} px    " : "")
+            + (estimate is null ? "行距未测得" : $"行距 {estimate.PixelDistance:0.##} px");
+        PreviewMetric.Text = string.Empty;
+        SourceRules.Children.Clear();
+        PreviewRules.Children.Clear();
+        _preview.Visibility = Visibility.Visible;
+        _spacingMessage.Visibility = Visibility.Visible;
+        if (estimate is not null)
+            DrawRules(SourceRules, estimate.Lines.Take(6).Select(row =>
+                14 + (row.Bounds.Y + row.Bounds.Height - estimate.Bounds.Y) / cardDpi));
+
+        if (!CharacterSpacingPolicy.IsSupported(spacing))
+        {
+            _spacingPreview.Document = null;
+            _spacingMessage.Text = "额外字距请填 −2 到 12 之间的数字。";
+            return new(false, 0, _spacingMessage.Text);
+        }
         if (family is null || !LineSpacingPolicy.IsSupported(multiplier) || !FontMatchPolicy.IsSupportedSize(size))
         {
             _spacingPreview.Document = null;
-            _spacingMessage.Text = "行高倍数需在 0.5–3 之间，并使用可预览的字体。";
+            _spacingMessage.Text = family is null ? "选择本机字体或下载后可预览行距。" : "请检查字号及行高倍数（0.5–3）。";
             return new(false, 0, _spacingMessage.Text);
         }
         var texts = estimate is null ? Enumerable.Repeat(SelectedGroup?.Text ?? "正文预览", 4).ToArray()
             : estimate.Lines.Take(6).Select(line => line.Text).ToArray();
-        var result = LineSpacingLayout.Evaluate(family, size, multiplier, dpi, texts, weight);
-        var cardDpi = VisualTreeHelper.GetDpi(this).DpiScaleY;
-        var sourceBounds = estimate?.Bounds ?? SelectedGroup?.Bounds ?? new Int32Rect(0, 0, sample.Width, sample.Height);
-        _spacingSource.Source = new CroppedBitmap(sample.Image, sourceBounds);
-        _spacingSource.Width = sourceBounds.Width / cardDpi;
-        _spacingSource.Height = sourceBounds.Height / cardDpi;
-        var preview = LineSpacingLayout.CreateDocument(family, size * dpi / cardDpi, multiplier, texts, weight);
-        preview.Foreground = Foreground;
+        var result = LineSpacingLayout.Evaluate(family, size, multiplier, dpi, texts, weight, spacing);
+        var fontSize = size * dpi / cardDpi;
+        var pitch = result.ActualPixels / cardDpi;
+        var previewSpacing = spacing * dpi / cardDpi;
+        var preview = LineSpacingLayout.CreateDocument(family, fontSize, multiplier, texts, weight, previewSpacing);
+        // Leave a quarter em for overhang without adding an unnecessary scrollbar.
+        preview.ColumnWidth = preview.PageWidth = Math.Max(1, preview.PageWidth - 3.75 * (fontSize + previewSpacing));
+        var inkHeight = (estimate?.Lines[0].Bounds.Height ?? SelectedGroup?.Bounds.Height ?? 0) / cardDpi;
+        var inkCenter = result.FirstInkCenter is { } center ? center * dpi / cardDpi : pitch / 2;
+        var inset = Math.Max(0, 10 + inkHeight / 2 - inkCenter);
+        preview.PagePadding = new(0, inset, 0, 4);
+        preview.Foreground = CharacterSpacingLayout.Configure(_spacingPreview, Foreground, fontSize, previewSpacing);
+        _preview.Visibility = Visibility.Collapsed;
         _spacingPreview.Document = preview;
-        _spacingMessage.Text = (estimate is null ? "自动测量不可用，可手动调整。预览重复所选文字，不代表目标原有行距。\n"
-            : $"目标 {estimate.PixelDistance:0.##} 像素 · {estimate.IntervalCount} 个有效间隔\n")
-            + (ApplyLineHeight ? $"预览 {result.ActualPixels:0.##} 像素 · 只匹配段内行距" : "勾选“行距”后应用；当前保留原行距。")
-            + (ApplyLineHeight && !result.IsMatch ? "\n" + result.Reason : string.Empty);
-        if (multiplier < 1) _spacingMessage.Text += "\n小于 1 倍时文字可能重叠。";
+        PreviewMetric.Text = (_sourcePitch is not null || ApplyCharacterSpacing ? $"字中心距 {(size + spacing) * dpi:0.##} px    " : "")
+            + $"行距 {result.ActualPixels:0.##} px";
+        DrawRules(PreviewRules, Enumerable.Range(0, texts.Length).Select(i =>
+            4 + inset + inkCenter + inkHeight / 2 + pitch * i));
+        _spacingMessage.Text = estimate is null
+            ? "行距无法可靠测量。右侧重复所选文字，可手动调整行高。"
+            : ApplyLineHeight ? "只匹配段内行距，段距不变。" : "勾选行距可对齐原图，当前保留阅读行距。";
+        if (ApplyLineHeight && !result.IsMatch) _spacingMessage.Text += " " + result.Reason;
+        if (multiplier < 1) _spacingMessage.Text += " 小于 1 倍时文字可能重叠。";
+        _applyLineHeight.ToolTip = _spacingMessage.Text;
+        if (estimate is not null && multiplier >= 1 && result.IsMatch)
+            _spacingMessage.Visibility = Visibility.Collapsed;
         return result;
     }
 
@@ -403,12 +447,7 @@ public sealed class FontMatchWindow : Window
     public void ShowPreview(FontSample sample, FontTextGroup group, FontFamily? family, double size, double readerDpi, int weight = 400)
     {
         var cardDpi = VisualTreeHelper.GetDpi(this).DpiScaleY;
-        _previewRatio = readerDpi / cardDpi;
-        _source.Source = new CroppedBitmap(sample.Image, group.Bounds);
-        // CroppedBitmap has 96 DPI; explicitly set physical pixel dimensions for this monitor.
-        _source.Width = group.Bounds.Width / cardDpi;
-        _source.Height = group.Bounds.Height / cardDpi;
-        _source.Stretch = Stretch.Fill;
+        ShowOriginal(sample, _spacingEstimate is { IsReliable: true } estimate ? estimate.Bounds : group.Bounds, cardDpi);
         if (family is null)
         {
             _preview.Text = SelectedFont?.CanDownload == true ? "下载后显示真实字体预览" : "本机未安装，暂无法显示此字体预览";
@@ -419,9 +458,16 @@ public sealed class FontMatchWindow : Window
         {
             _preview.Text = group.Text;
             _preview.FontFamily = FontFallback.ForReading(family);
-            _preview.FontSize = FontMatchPolicy.IsSupportedSize(size) ? size * _previewRatio : 16;
+            _preview.FontSize = FontMatchPolicy.IsSupportedSize(size) ? size * readerDpi / cardDpi : 16;
             _preview.FontWeight = FontWeight.FromOpenTypeWeight(weight);
         }
+    }
+
+    private void ShowOriginal(FontSample sample, Int32Rect bounds, double cardDpi)
+    {
+        _spacingSource.Source = new CroppedBitmap(sample.Image, bounds);
+        _spacingSource.Width = bounds.Width / cardDpi;
+        _spacingSource.Height = bounds.Height / cardDpi;
     }
 
     public void SetWeight(int weight)
@@ -444,17 +490,20 @@ public sealed class FontMatchWindow : Window
     public void SetReady(string message, bool canApply, bool missing)
     {
         _busy = false;
+        Minus.IsEnabled = Plus.IsEnabled = true;
         _fonts.IsEnabled = true; _size.IsEnabled = true; _applyFont.IsEnabled = true; _applySize.IsEnabled = true;
         _message.Text = message;
+        _applyCharacterSpacing.IsEnabled = _characterSpacing.IsEnabled = PitchMinus.IsEnabled = PitchPlus.IsEnabled = true;
         _applyLineHeight.IsEnabled = true;
         _lineHeight.IsEnabled = true;
         _spacingMinus.IsEnabled = true; _spacingPlus.IsEnabled = true;
         _applyWeight.IsEnabled = true; _weight.IsEnabled = true;
         _apply.Content = missing && ApplyFont ? SelectedIsReported ? "下载并应用" : "下载并预览"
+            : SelectedFields == ReadingMatchFields.CharacterSpacing ? "仅应用字距"
             : SelectedFields == ReadingMatchFields.LineHeight ? "仅应用行距"
             : SelectedFields == ReadingMatchFields.Weight ? "仅应用粗细"
             : SelectedFields == ReadingMatchFields.Size ? "仅应用字号"
-            : ApplyLineHeight || ApplyWeight ? "应用所选样式"
+            : ApplyLineHeight || ApplyWeight || ApplyCharacterSpacing ? "应用所选样式"
             : SelectedIsReported ? "应用来源字体" : "应用替代字体";
         _apply.IsEnabled = canApply && !_committed;
         _reselect.IsEnabled = true;
@@ -464,13 +513,23 @@ public sealed class FontMatchWindow : Window
     {
         _previewTimer.Stop();
         _updating = true;
-        _fonts.ItemsSource = null;
+        _fonts.SetChoices([]);
         _candidates.Clear();
         ReportedFamily = null;
         _updating = false;
+        _spacingPreview.Document = null;
+        _spacingSource.Source = null;
+        _preview.Text = SourceMetric.Text = PreviewMetric.Text = string.Empty;
+        SourceRules.Children.Clear();
+        PreviewRules.Children.Clear();
+        _recognition.Visibility = Visibility.Collapsed;
+        _spacingMessage.Visibility = Visibility.Collapsed;
+        FontHint.ToolTip = null;
         _recognition.Text = "正在分析所选文字…";
         ShowCoverage(null);
         _busy = true;
+        Minus.IsEnabled = Plus.IsEnabled = false;
+        _applyCharacterSpacing.IsEnabled = _characterSpacing.IsEnabled = PitchMinus.IsEnabled = PitchPlus.IsEnabled = UseSourcePitch.IsEnabled = false;
         _applyLineHeight.IsEnabled = false; _lineHeight.IsEnabled = false;
         _spacingMinus.IsEnabled = false; _spacingPlus.IsEnabled = false;
         _applyWeight.IsEnabled = false; _weight.IsEnabled = false;
@@ -488,7 +547,7 @@ public sealed class FontMatchWindow : Window
             _downloadVisibility.Clear();
             foreach (UIElement child in _body.Children)
             {
-                if (ReferenceEquals(child, _body.Children[0]) || ReferenceEquals(child, _message) || ReferenceEquals(child, _progress)) continue;
+                if (ReferenceEquals(child, FontMatchDragHandle) || ReferenceEquals(child, _message) || ReferenceEquals(child, _progress)) continue;
                 _downloadVisibility[child] = child.Visibility;
                 child.Visibility = Visibility.Collapsed;
             }

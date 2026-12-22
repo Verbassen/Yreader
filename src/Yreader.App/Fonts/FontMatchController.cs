@@ -110,12 +110,11 @@ public sealed class FontMatchController : IDisposable
         if (card.HasUserPosition) { KeepCardOnScreen(card); return; }
         var screen = Forms.Screen.FromPoint(point).WorkingArea;
         var scale = GetScaleAt(point);
+        card.FitWorkArea(screen.Width / scale, screen.Height / scale);
         var width = (int)Math.Ceiling(card.ActualWidth * scale);
         var height = (int)Math.Ceiling(card.ActualHeight * scale);
-        var left = point.X + (int)(22 * scale);
-        if (left + width > screen.Right) left = point.X - width - (int)(22 * scale);
-        left = Math.Clamp(left, screen.Left, Math.Max(screen.Left, screen.Right - width));
-        var top = Math.Clamp(point.Y + (int)(20 * scale), screen.Top, Math.Max(screen.Top, screen.Bottom - height));
+        var left = screen.Left + Math.Max(0, (screen.Width - width) / 2);
+        var top = screen.Top + Math.Max(0, (screen.Height - height) / 2);
         PlacePhysical(card, left, top);
     }
 
@@ -126,6 +125,7 @@ public sealed class FontMatchController : IDisposable
         var screen = Forms.Screen.FromHandle(handle).WorkingArea;
         var origin = card.PointToScreen(new Point());
         var dpi = VisualTreeHelper.GetDpi(card);
+        card.FitWorkArea(screen.Width / dpi.DpiScaleX, screen.Height / dpi.DpiScaleY);
         var left = Math.Clamp((int)origin.X, screen.Left, Math.Max(screen.Left, screen.Right - (int)Math.Ceiling(card.ActualWidth * dpi.DpiScaleX)));
         var top = Math.Clamp((int)origin.Y, screen.Top, Math.Max(screen.Top, screen.Bottom - (int)Math.Ceiling(card.ActualHeight * dpi.DpiScaleY)));
         if (Math.Abs(left - origin.X) > 1 || Math.Abs(top - origin.Y) > 1) PlacePhysical(card, left, top);
@@ -189,13 +189,16 @@ public sealed class FontMatchController : IDisposable
         _analysis = CancellationTokenSource.CreateLinkedTokenSource(_session.Token);
         var token = _analysis.Token;
         card.SetSpacingEstimate(null);
+        card.SetCharacterPitch(null);
         card.SetBusy("正在比较所选文字的字形与大小…");
         try
         {
-            var spacing = await Task.Run(() => LineSpacingMatcher.Estimate(sample, sample.Lines, group, token), token);
+            var (spacing, characterPitch) = await Task.Run(() =>
+                (LineSpacingMatcher.Estimate(sample, sample.Lines, group, token), CharacterSpacingMatcher.MeasurePitch(sample, group)), token);
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(_card, card)) return;
             card.SetSpacingEstimate(spacing);
+            card.SetCharacterPitch(characterPitch);
             var enoughLetters = group.Text.EnumerateRunes().Count(Rune.IsLetter) >= 2;
             if (!enoughLetters && !spacing.IsReliable)
             {
@@ -208,7 +211,7 @@ public sealed class FontMatchController : IDisposable
             var fontAnalysisFailed = !enoughLetters;
             try { candidates = enoughLetters ? await FontVisualMatcher.MatchAsync(sample, group, _fonts, reported,
                 _host.Workspace.Settings.Appearance.FontFamily, dpi, token) : []; }
-            catch (Exception e) when (e is not OperationCanceledException && spacing.IsReliable)
+            catch (Exception e) when (e is not OperationCanceledException && (spacing.IsReliable || characterPitch is not null))
             { candidates = []; fontAnalysisFailed = true; }
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(_card, card)) return;
@@ -222,7 +225,7 @@ public sealed class FontMatchController : IDisposable
             }
             if (candidates.Count == 0)
             {
-                if (!spacing.IsReliable) { card.SetReady("没有可靠的字体候选，请重选包含多个完整文字的正文。", false, false); return; }
+                if (!spacing.IsReliable && characterPitch is null) { card.SetReady("没有可靠的字体候选，请重选包含多个完整文字的正文。", false, false); return; }
                 fontAnalysisFailed = true;
                 candidates = [new(CurrentFont(), _host.Workspace.ReadingFontStyle.Size, 0, false)];
             }
@@ -256,23 +259,28 @@ public sealed class FontMatchController : IDisposable
             var family = !card.ApplyFont ? _catalog.Resolve(_host.Workspace.Settings.Appearance) : chosen.Available ? _catalog.Resolve(chosen) : null;
             var weight = card.ApplyWeight ? card.SelectedWeight : _host.Workspace.ReadingFontStyle.Weight;
             card.ShowPreview(sample, group, family, size, dpi, weight);
-            var spacingLayout = card.RefreshSpacingPreview(sample, family, size, dpi, _host.Workspace.Settings.Appearance.LineHeight, weight);
+            var spacingLayout = card.RefreshSpacingPreview(sample, family, size, dpi, _host.Workspace.Settings.Appearance.LineHeight, weight,
+                _host.Workspace.Settings.Appearance.CharacterSpacing);
             var supported = FontMatchPolicy.IsSupportedSize(size);
+            var validSpacing = !card.ApplyCharacterSpacing || CharacterSpacingPolicy.IsSupported(card.SelectedCharacterSpacing);
             var coverage = family is null ? null : FontFallback.Inspect(family, group.Text + "\n" + _host.GetVisibleReaderSample());
             card.ShowCoverage(coverage);
             var canResolve = !card.ApplyFont || chosen.Available || chosen.CanDownload;
-            var evidence = _fontAnalysisFailed ? "字体未能匹配；可勾选行距单独应用，或手动选择字体。"
+            var evidence = _fontAnalysisFailed ? "字体未能匹配。可单独调整字距、行距或手动选择字体。"
+                : card.SelectedFields == ReadingMatchFields.CharacterSpacing ? "仅调整字距，字体、字号和行距不变。"
                 : card.SelectedFields == ReadingMatchFields.Weight ? "手动调整粗细，请对照截图预览确认。"
                 : card.SelectedFields == ReadingMatchFields.LineHeight ? "调整正文行高，请对照预览确认。"
                 : !card.ApplyFont ? "正文继续使用当前字体。"
                 : card.SelectedIsReported ? $"当前选择：{chosen.Name} · 来源应用报告。"
                 : $"当前选择：{chosen.Name} · 替代字体，原字体未确认。";
-            var note = card.ApplyLineHeight && !spacingLayout.IsMatch ? spacingLayout.Reason ?? "行距暂无法匹配，请检查预览。"
+            var note = !validSpacing ? "字距须在 −2 到 12 之间。负值收紧，0 恢复默认间距。"
+                : card.ApplyLineHeight && !spacingLayout.IsMatch ? spacingLayout.Reason ?? "行距暂无法匹配，请检查预览。"
                 : !supported ? $"匹配字号 {size:0.##} 超出范围 6–96，请微调或仅应用字体。"
                 : !canResolve ? "来源应用报告的字体本机未安装，暂无法自动获取。可选择替代字体，或取消勾选“字体”以仅应用字号。"
                 : !chosen.Available ? evidence + (card.SelectedIsReported ? "确认后下载并应用，仅在 Yreader 使用。" : "确认后下载并预览；对照满意后再应用。")
-                : evidence + (coverage?.Summary.Length > 0 ? "\n" + coverage.Summary : "请对照原图确认。其他样式和阅读位置保留。");
-            card.SetReady(note, supported && canResolve && (!card.ApplyFont || coverage?.HasUnresolved != true)
+                : evidence + (coverage?.Summary.Length > 0 ? "\n" + coverage.Summary
+                    : !card.ApplyLineHeight && card.CanMatchLineSpacing ? "勾选行距可对齐原图。" : "其他样式和阅读位置保留。");
+            card.SetReady(note, supported && validSpacing && canResolve && (!card.ApplyFont || coverage?.HasUnresolved != true)
                 && (!card.ApplyLineHeight || spacingLayout.IsMatch)
                 && card.SelectedFields != ReadingMatchFields.None, card.ApplyFont && chosen.CanDownload);
             _lastDpi = dpi;
@@ -345,14 +353,18 @@ public sealed class FontMatchController : IDisposable
             if (!FontMatchPolicy.IsSupportedSize(size)) throw new InvalidOperationException($"匹配字号 {size:0.##} 超出范围 6–96，请手动调整。");
             var lineHeight = card.ApplyLineHeight ? card.SelectedLineHeight : _host.Workspace.Settings.Appearance.LineHeight;
             var weight = card.ApplyWeight ? card.SelectedWeight : _host.Workspace.ReadingFontStyle.Weight;
-            if (card.ApplyLineHeight)
+            if (card.ApplyLineHeight || card.ApplyCharacterSpacing)
             {
-                var layout = card.RefreshSpacingPreview(sample, family, size, dpi, _host.Workspace.Settings.Appearance.LineHeight, weight);
-                lineHeight = card.SelectedLineHeight;
-                if (!layout.IsMatch) throw new InvalidOperationException(layout.Reason ?? "行高预览不可用，请检查字体和字号。");
+                var layout = card.RefreshSpacingPreview(sample, family, size, dpi, _host.Workspace.Settings.Appearance.LineHeight, weight,
+                    _host.Workspace.Settings.Appearance.CharacterSpacing);
+                if (card.ApplyLineHeight) lineHeight = card.SelectedLineHeight;
+                if (card.ApplyCharacterSpacing && !CharacterSpacingPolicy.IsSupported(card.SelectedCharacterSpacing))
+                    throw new InvalidOperationException("字距须在 −2 到 12 之间。");
+                if (card.ApplyLineHeight && !layout.IsMatch) throw new InvalidOperationException(layout.Reason ?? "行高预览不可用，请检查字体和字号。");
             }
             var fields = card.SelectedFields;
-            var style = new ReadingMatchStyle(new(chosen.Family, chosen.AssetId, size, weight), lineHeight);
+            var characterSpacing = card.ApplyCharacterSpacing ? card.SelectedCharacterSpacing : _host.Workspace.Settings.Appearance.CharacterSpacing;
+            var style = new ReadingMatchStyle(new(chosen.Family, chosen.AssetId, size, weight), lineHeight, characterSpacing);
             _before = _host.Workspace.ReadingMatchStyle;
             _committing = true;
             using (_host.PreserveFontMatchLayout())
@@ -367,12 +379,14 @@ public sealed class FontMatchController : IDisposable
             _lastDpi = dpi;
             card.SetSize(size);
             card.ShowPreview(sample, group, family, size, dpi, weight);
-            var applied = fields == ReadingMatchFields.LineHeight ? "已应用行距，字体、字号和段距保持原值。"
+            var applied = fields == ReadingMatchFields.CharacterSpacing ? "已应用字距，其他阅读样式不变。"
+                : fields == ReadingMatchFields.LineHeight ? "已应用行距，字体、字号和段距保持原值。"
                 : fields == ReadingMatchFields.Weight ? "已应用字体粗细，字体、字号和行距保持原值。"
                 : !card.ApplyFont ? "已应用所选样式，正文仍使用原字体。"
                 : card.SelectedIsReported ? $"已应用来源应用报告的字体：{chosen.Name}。"
                 : $"已应用替代字体：{chosen.Name}，原字体尚未确认。";
             card.ShowApplied(applied + (card.ApplyLineHeight && fields != ReadingMatchFields.LineHeight ? " 行距已一并应用。" : string.Empty)
+                + (card.ApplyCharacterSpacing && fields != ReadingMatchFields.CharacterSpacing ? " 字距已一并应用。" : string.Empty)
                 + (card.ApplyWeight && fields != ReadingMatchFields.Weight ? " 粗细已一并应用。" : string.Empty)
                 + (card.ApplyFont && coverage.Summary.Length > 0 ? "\n" + coverage.Summary : string.Empty)
                 + "\n当前章节立即更新，后续章节按需使用。可撤销。");
@@ -453,6 +467,8 @@ public sealed class FontMatchController : IDisposable
             token.ThrowIfCancellationRequested();
             if (selectedRegion is not null)
             {
+                _card?.SetGroups([], null);
+                _card?.SetBusy("正在分析所选文字…");
                 _card?.ShowAfterCapture();
                 if (_card is { } shown) PositionCard(shown, point);
                 await RecognizeAsync(token);
@@ -468,9 +484,9 @@ public sealed class FontMatchController : IDisposable
     // An explicit matching request is allowed while the reader stays boss-hidden.
     // A later Boss shortcut still cancels the session through CancelForBoss.
     private FontMatchIntent NewIntent() => new(_host.Workspace.CurrentBook?.Id, _host.Workspace.ReadingFontStyle,
-        _host.Workspace.Settings.Appearance.LineHeight, _host.Modes?.IsBossHidden == true);
+        _host.Workspace.Settings.Appearance.LineHeight, _host.Modes?.IsBossHidden == true, _host.Workspace.Settings.Appearance.CharacterSpacing);
     private bool IsIntentValid() => _intent?.CanApply(_host.Workspace.CurrentBook?.Id, _host.Workspace.ReadingFontStyle,
-        _host.Modes?.IsBossHidden == true, _host.Workspace.Settings.Appearance.LineHeight) == true;
+        _host.Modes?.IsBossHidden == true, _host.Workspace.Settings.Appearance.LineHeight, _host.Workspace.Settings.Appearance.CharacterSpacing) == true;
 
     private void WorkspaceChanged(object? sender, PropertyChangedEventArgs e)
     {

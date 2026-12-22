@@ -1,6 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Yreader geometric Y mark">
-  <rect x="8" y="8" width="240" height="240" rx="52" fill="#17253A"/>
-  <path d="M54 58h42l32 46 32-46h42l-54 78v64h-40v-64z" fill="#648EB5"/>
-  <path d="M92 58h18l18 26-20 29z" fill="#8FB0CE" opacity=".75"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+<linearGradient id="paint" x1=".22" y1="0" x2=".79" y2="1">
+<stop stop-color="#477D9B"/><stop offset=".51" stop-color="#244B6B"/><stop offset="1" stop-color="#122C46"/>
+</linearGradient>
+<linearGradient id="sheet" x1=".35" y1=".18" x2=".7" y2=".77">
+<stop stop-color="#FFFFFF"/><stop offset=".81" stop-color="#F1FAFE"/><stop offset="1" stop-color="#C7DBEB"/>
+</linearGradient>
+<linearGradient id="edge" x1=".62" y1=".14" x2=".16" y2=".86">
+<stop stop-color="#C3F5F1"/><stop offset=".55" stop-color="#8BDADB"/><stop offset="1" stop-color="#5AB3C5"/>
+</linearGradient>
+</defs>
+<rect x="1" y="1" width="254" height="254" rx="58" fill="url(#paint)"/>
+<path d="M53 53 99 73Q119 82 128 98Q137 82 157 73L203 53V65L158 84Q135 94 128 118Q121 94 98 84L53 65Z" fill="#FFF" opacity=".9"/>
+<path d="M37 70 94 95Q123 107 123 139V197L94 210V153Q94 141 81 135L37 116Z" fill="url(#sheet)"/>
+<path d="M219 70 162 95Q133 107 133 139V197L162 184V153Q162 141 175 135L219 116Z" fill="url(#edge)"/>
+<path d="M94 153Q94 141 81 135L37 116 91 134Q108 140 115 154L123 171V197L94 210Z" fill="#C6DFEB" opacity=".37"/>
+<path d="M162 153Q162 141 175 135L219 116 165 134Q142 142 133 164V197L162 184Z" fill="#4EA6B9" opacity=".46"/>
+<rect x="2" y="2" width="252" height="252" rx="57" fill="none" stroke="#FFFFFF" stroke-opacity=".16" stroke-width="2"/>
 </svg>
-

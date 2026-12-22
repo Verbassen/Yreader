@@ -1,142 +1,628 @@
-<UserControl x:Class="Yreader.App.Views.LibraryView"
-             x:Name="Root"
+<UserControl x:Class="Yreader.App.Views.LibraryView" x:Name="Root"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Margin="22,18">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Yreader.App.Views" SizeChanged="Shelf_OnSizeChanged"
+             Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13">
+    <UserControl.Resources>
+        <Style x:Key="ShelfTab" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="Command" Value="{Binding SelectShelfSectionCommand}"/>
+            <Setter Property="CommandParameter" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Padding" Value="4,4"/>
+            <Setter Property="Margin" Value="0,0,15,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <ContentPresenter VerticalAlignment="Center" Margin="0,2,0,7"/>
+                                <Border x:Name="Underline" Height="3" CornerRadius="1.5" Background="{DynamicResource ActionBrush}"
+                                        VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ActionBrush}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Selected">
+                                <Setter Property="Foreground" Value="{DynamicResource ActionBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter TargetName="Underline" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ShelfTool" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="7"/>
+        </Style>
+        <Style x:Key="MiniCover" TargetType="views:ShelfCover">
+            <Setter Property="Width" Value="41"/>
+            <Setter Property="Height" Value="56"/>
+            <Setter Property="Margin" Value="0,0,16,0"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.ShowBookCovers, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource WidthBelow}, ConverterParameter=395}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ShelfDetail" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="ShelfItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardRing}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="7" Padding="9,0">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                                <ContentPresenter/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverOverlayBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource TintBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="BookTools">
+            <Button Width="30" Height="31" Padding="0" Margin="4,0,0,0"
+                        Style="{StaticResource QuietButton}" ToolTip="更多操作" AutomationProperties.Name="更多操作"
+                        VerticalAlignment="Center" Click="MoreButton_OnClick">
+                    <Path Stroke="{DynamicResource MutedBrush}" StrokeThickness="2.6" StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" Data="M2,2 h0.1 M7,2 h0.1 M12,2 h0.1"/>
+                    <Button.ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                            <MenuItem Header="编辑书名" Tag="{Binding}" Click="RenameBookMenuItem_OnClick"/>
+                            <MenuItem Header="重新定位源文件" Tag="{Binding}" Click="RelinkBookMenuItem_OnClick"/>
+                            <Separator/>
+                            <MenuItem Header="清除阅读历史" Tag="{Binding}" Click="ClearHistoryMenuItem_OnClick"/>
+                            <MenuItem Header="从书架移除" Tag="{Binding}" Click="RemoveBookMenuItem_OnClick" Foreground="{DynamicResource DangerBrush}"/>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="BookRow">
+            <Grid Height="79">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <views:ShelfCover x:Name="Jacket" Book="{Binding}" Style="{StaticResource MiniCover}"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <DockPanel Margin="0,5,0,0" LastChildFill="True" ToolTip="{Binding LastOpenedAt, Converter={StaticResource DateConverter}}">
+                        <TextBlock x:Name="Format" Style="{StaticResource ShelfDetail}" Margin="0,0,10,0" Text="TXT"/>
+                        <TextBlock x:Name="Availability" Style="{StaticResource ShelfDetail}" Text="{Binding Status, Converter={StaticResource StatusConverter}}"/>
+                        <TextBlock x:Name="LastRead" Style="{StaticResource ShelfDetail}" Margin="10,0,0,0"
+                                   Text="{Binding LastOpenedAt, Converter={StaticResource DateConverter}}" ToolTip="上次打开"/>
+                    </DockPanel>
+                </StackPanel>
+                <Grid x:Name="Progress" Grid.Column="2" Width="112" VerticalAlignment="Center" Margin="0,0,18,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <ProgressBar x:Name="Track" Height="4" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"
+                                 Foreground="{DynamicResource ActionBrush}" Style="{StaticResource ModernProgressBar}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Width="43" TextAlignment="Right" Style="{StaticResource ShelfDetail}"
+                               Text="{Binding Progress, Converter={StaticResource ProgressConverter}}"/>
+                </Grid>
+                <Button x:Name="ReadAction" Grid.Column="3" Width="84" Height="35" Padding="6,0" Margin="0" VerticalAlignment="Center"
+                        Background="{DynamicResource InputBrush}" Content="阅读" Foreground="{DynamicResource ActionBrush}"
+                        Command="{Binding DataContext.OpenBookCommand, RelativeSource={RelativeSource AncestorType=views:LibraryView}}" CommandParameter="{Binding}"/>
+                <ContentControl Grid.Column="4" Content="{Binding}" ContentTemplate="{StaticResource BookTools}" VerticalAlignment="Center"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Format}" Value="Epub"><Setter TargetName="Format" Property="Text" Value="EPUB"/></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Reading"><Setter TargetName="ReadAction" Property="Content" Value="继续阅读"/></DataTrigger>
+                <DataTrigger Binding="{Binding SourceAvailable}" Value="False">
+                    <Setter TargetName="Jacket" Property="Opacity" Value=".55"/>
+                    <Setter TargetName="Availability" Property="Text" Value="源文件不可用"/>
+                    <Setter TargetName="Availability" Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                    <Setter TargetName="ReadAction" Property="Content" Value="重新定位"/>
+                    <Setter TargetName="ReadAction" Property="ToolTip" Value="重新选择原书文件，保留阅读记录"/>
+                    <Setter TargetName="ReadAction" Property="Command" Value="{Binding DataContext.RelinkBookCommand, RelativeSource={RelativeSource AncestorType=views:LibraryView}}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=views:LibraryView}, Converter={StaticResource WidthBelow}, ConverterParameter=595}" Value="True">
+                    <Setter TargetName="Track" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Progress" Property="Width" Value="44"/>
+                    <Setter TargetName="Progress" Property="Margin" Value="0,0,10,0"/>
+                    <Setter TargetName="LastRead" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=views:LibraryView}, Converter={StaticResource WidthBelow}, ConverterParameter=390}" Value="True">
+                    <Setter TargetName="Jacket" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="ReadAction" Property="Width" Value="68"/>
+                    <Setter TargetName="Format" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate x:Key="BookTile">
+            <Grid Margin="8,6,8,14" MaxWidth="200" VerticalAlignment="Top">
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Button x:Name="OpenTile" Style="{StaticResource QuietButton}" Padding="0" Margin="0"
+                        Command="{Binding DataContext.OpenBookCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}" CommandParameter="{Binding}">
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
+                        <views:ShelfCover x:Name="Cover" Book="{Binding}" Width="200" Height="272">
+                            <views:ShelfCover.Effect><DropShadowEffect BlurRadius="9" Color="#102134" ShadowDepth="3" Opacity=".18"/></views:ShelfCover.Effect>
+                        </views:ShelfCover>
+                    </Viewbox>
+                </Button>
+                <Grid Grid.Row="1" Margin="0,9,0,0">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <DockPanel>
+                        <ContentControl DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource BookTools}"/>
+                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" VerticalAlignment="Center" FontSize="16"
+                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal">
+                        <TextBlock x:Name="FormatName" Text="TXT" Style="{StaticResource ShelfDetail}" Margin="0,0,12,0"/>
+                        <TextBlock x:Name="State" Style="{StaticResource ShelfDetail}" Text="{Binding Status, Converter={StaticResource StatusConverter}}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Format}" Value="Epub"><Setter TargetName="FormatName" Property="Text" Value="EPUB"/></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Reading">
+                    <Setter TargetName="State" Property="Text" Value="{Binding Progress, Converter={StaticResource ProgressConverter}}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding SourceAvailable}" Value="False">
+                    <Setter TargetName="OpenTile" Property="Command" Value="{Binding DataContext.RelinkBookCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
+                    <Setter TargetName="OpenTile" Property="ToolTip" Value="源文件不可用，点击重新定位"/>
+                    <Setter TargetName="Cover" Property="Opacity" Value=".45"/>
+                    <Setter TargetName="State" Property="Text" Value="重新定位"/>
+                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate x:Key="BookmarkRow">
+            <Grid Margin="0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <views:ShelfCover Style="{StaticResource MiniCover}" Book="{Binding Book}"/>
+                <Button Grid.Column="1" Style="{StaticResource QuietButton}" HorizontalContentAlignment="Stretch" Padding="0,6"
+                        Command="{Binding DataContext.ReadShelfBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}" ToolTip="从书签位置继续阅读">
+                    <StackPanel>
+                        <TextBlock FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Book.Title, Mode=OneWay}"/><Run Text="　"/><Run Text="{Binding Mark.ChapterTitle, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock x:Name="Excerpt" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" Foreground="{DynamicResource TextSecondaryBrush}">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource BookmarkExcerptConverter}">
+                                    <Binding Path="Mark.Excerpt"/>
+                                    <Binding Path="DataContext.Settings.BookmarkPreviewLines" RelativeSource="{RelativeSource AncestorType=ListBox}"/>
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </StackPanel>
+                </Button>
+                <TextBlock Grid.Column="2" Style="{StaticResource ShelfDetail}" Margin="12,0"
+                           Text="{Binding Mark.Percentage, Converter={StaticResource ProgressConverter}}"/>
+                <Button Grid.Column="3" Style="{StaticResource ShelfTool}" ToolTip="删除书签" AutomationProperties.Name="删除书签"
+                        Command="{Binding DataContext.DeleteShelfBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}">
+                    <Path Data="{StaticResource GlyphTrash}" Style="{StaticResource LineIcon}" Stroke="{DynamicResource TextSecondaryBrush}"/>
+                </Button>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Book.SourceAvailable}" Value="False">
+                    <Setter TargetName="Excerpt" Property="Text" Value="源文件不可用，点击重新定位"/>
+                    <Setter TargetName="Excerpt" Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="GridPanel">
+            <UniformGrid VerticalAlignment="Top" Columns="{Binding ShelfColumns, RelativeSource={RelativeSource AncestorType=views:LibraryView}}"/>
+        </ItemsPanelTemplate>
+        <Style x:Key="TileContainer" TargetType="ListBoxItem" BasedOn="{StaticResource ShelfItem}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="TileBorder" Background="Transparent" CornerRadius="8">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TileBorder" Property="Background" Value="{DynamicResource HoverOverlayBrush}"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="TileBorder" Property="Background" Value="{DynamicResource TintBrush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="Interior" MaxWidth="1260" Margin="24,0">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-
-        <Grid Margin="0,0,0,14">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="120"/>
-                <ColumnDefinition Width="112"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBox Text="{Binding LibraryQuery, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="搜索书名" MinHeight="38" Margin="0,0,8,0"
-                     Background="{DynamicResource PanelBrush}" BorderThickness="0"/>
-            <ComboBox Grid.Column="1" SelectedValue="{Binding LibraryFilter}" SelectedValuePath="Content" Margin="0,0,8,0"
-                      Background="{DynamicResource PanelBrush}" BorderThickness="0">
-                <ComboBoxItem Content="全部"/>
-                <ComboBoxItem Content="在读"/>
-                <ComboBoxItem Content="已读完"/>
-                <ComboBoxItem Content="未开始"/>
-                <ComboBoxItem Content="TXT"/>
-                <ComboBoxItem Content="EPUB"/>
-            </ComboBox>
-            <Button Grid.Column="2" Command="{Binding ImportBooksCommand}" Content="导入" Padding="18,8" Margin="0"
-                    Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"/>
+        <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderBrush}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding ShelfSection}" Value="书架"/>
+                                <Condition Binding="{Binding CanContinueReading}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=views:LibraryView}, Converter={StaticResource WidthBelow}, ConverterParameter=305}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Height" Value="78"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Visibility, ElementName=ShelfArt}" Value="Visible"><Setter Property="Height" Value="174"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Image x:Name="ShelfArt" HorizontalAlignment="Right" Grid.ColumnSpan="2" IsHitTestVisible="False" Stretch="UniformToFill"
+                       Width="{Binding ActualWidth, ElementName=ArtArea}" RenderOptions.BitmapScalingMode="HighQuality">
+                    <Image.OpacityMask>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="Transparent" Offset="0"/><GradientStop Color="Black" Offset=".23"/>
+                            <GradientStop Color="Black" Offset=".94"/><GradientStop Color="Transparent" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Image.OpacityMask>
+                    <Image.Style>
+                        <Style TargetType="Image">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding ShowBookCovers}" Value="True"/>
+                                        <Condition Binding="{Binding HasArtSpace, RelativeSource={RelativeSource AncestorType=views:LibraryView}}" Value="True"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Setter Property="Source" Value="{StaticResource StationDay}"/>
+                                </MultiDataTrigger>
+                                <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
+                                    <Setter Property="Source" Value="{StaticResource StationNight}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+                <Grid Grid.ColumnSpan="2" IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="34*"/><ColumnDefinition Width="66*"/></Grid.ColumnDefinitions>
+                    <Border Grid.Column="1" x:Name="ArtArea"/>
+                </Grid>
+                <Grid x:Name="Resume" Margin="5,0,10,0" Grid.ColumnSpan="2" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Visibility, ElementName=ShelfArt}" Value="Visible">
+                                    <Setter Property="HorizontalAlignment" Value="Left"/>
+                                    <Setter Property="MaxWidth" Value="310"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding LastReadBook.Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LastReadBook.Title}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Visibility, ElementName=ShelfArt}" Value="Visible">
+                                            <Setter Property="FontSize" Value="29"/><Setter Property="FontFamily" Value="Georgia, SimSun, Microsoft YaHei UI"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <DockPanel Margin="0,6,8,0" TextElement.Foreground="{DynamicResource TextSecondaryBrush}">
+                            <TextBlock Text="{Binding LastReadBook.Progress, Converter={StaticResource ProgressConverter}}" Margin="0,0,14,0"/>
+                            <TextBlock Text="{Binding LastReadDescription}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <Button CommandParameter="{Binding LastReadBook}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                <Setter Property="Grid.Column" Value="1"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="Command" Value="{Binding ContinueReadingCommand}"/>
+                                <Setter Property="Content" Value="继续阅读"/>
+                                <Setter Property="Margin" Value="0"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Visibility, ElementName=ShelfArt}" Value="Visible">
+                                        <Setter Property="Grid.Column" Value="0"/>
+                                        <Setter Property="Grid.Row" Value="1"/>
+                                        <Setter Property="Margin" Value="0,16,0,0"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding LastReadBook.SourceAvailable}" Value="False">
+                                        <Setter Property="Command" Value="{Binding RelinkBookCommand}"/>
+                                        <Setter Property="Content" Value="重新定位"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+        <Grid x:Name="ShelfTools" Grid.Row="1" Margin="2,14,4,12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="书架">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ShelfTab}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShelfSection}" Value="书架"><Setter Property="Tag" Value="Selected"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="书签">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ShelfTab}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShelfSection}" Value="书签"><Setter Property="Tag" Value="Selected"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="最近阅读">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ShelfTab}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShelfSection}" Value="最近阅读"><Setter Property="Tag" Value="Selected"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+            <Grid x:Name="Actions" Grid.Column="1" VerticalAlignment="Center"
+                  Visibility="{Binding HasBooks, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid HorizontalAlignment="Stretch" MaxWidth="225" Margin="0,0,8,0">
+                    <TextBox x:Name="TitleSearch" Text="{Binding LibraryQuery, UpdateSourceTrigger=PropertyChanged}" Padding="32,0,28,0"
+                             VerticalContentAlignment="Center" ToolTip="搜索书名" AutomationProperties.Name="搜索书名"/>
+                    <Path Data="M11.5,6.5 A5,5 0 1 1 1.5,6.5 A5,5 0 1 1 11.5,6.5 M10,10 L14,14" Stroke="{DynamicResource MutedBrush}"
+                          StrokeThickness="1.45" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                    <TextBlock Text="搜索书名" Margin="33,0,4,0" IsHitTestVisible="False" Foreground="{DynamicResource MutedBrush}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=TitleSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Button x:Name="ClearTitle" ToolTip="清除书名" AutomationProperties.Name="清除书名" HorizontalAlignment="Right"
+                            Margin="0,0,4,0" Width="24" Height="26" Padding="0" Click="ClearTitle_OnClick">
+                        <Path Data="M1,1 L10,10 M1,10 L10,1" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.4"/>
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=TitleSearch}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+                <ComboBox Grid.Column="1" Width="94" MinHeight="36" Margin="0,0,5,0" Padding="10,4" AutomationProperties.Name="书架筛选"
+                          SelectedValue="{Binding LibraryFilter}" SelectedValuePath="Content">
+                    <ComboBoxItem Content="全部"/>
+                    <ComboBoxItem Content="在读"/>
+                    <ComboBoxItem Content="已读完"/>
+                    <ComboBoxItem Content="未开始"/>
+                    <ComboBoxItem Content="TXT"/>
+                    <ComboBoxItem Content="EPUB"/>
+                    <ComboBoxItem Content="源文件不可用"/>
+                </ComboBox>
+                <Border Grid.Column="2" Background="{DynamicResource PanelBrush}" CornerRadius="6" Padding="2" Margin="2,0,5,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowBookCovers}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                <DataTrigger Binding="{Binding ShelfSection}" Value="书签"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ShowGrid" Command="{Binding SetLibraryLayoutCommand}" CommandParameter="Grid" ToolTip="网格视图" AutomationProperties.Name="网格视图">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ShelfTool}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LibraryGridView}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource TintBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource ActionBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <Path Data="{StaticResource GlyphGrid}" Style="{StaticResource LineIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Button x:Name="ShowList" Command="{Binding SetLibraryLayoutCommand}" CommandParameter="List" ToolTip="列表视图" AutomationProperties.Name="列表视图">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ShelfTool}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LibraryGridView}" Value="False">
+                                            <Setter Property="Background" Value="{DynamicResource TintBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource ActionBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <Path Data="{StaticResource GlyphList}" Style="{StaticResource LineIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <Button Grid.Column="3" x:Name="ToggleCovers" Command="{Binding ToggleCoversCommand}"
+                        AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ShelfTool}">
+                            <Setter Property="ToolTip" Value="显示封面和插画"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowBookCovers}" Value="True">
+                                    <Setter Property="ToolTip" Value="隐藏封面和插画"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Path Stroke="{DynamicResource TextSecondaryBrush}">
+                        <Path.Style>
+                            <Style TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                                <Setter Property="Data" Value="{StaticResource GlyphEye}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowBookCovers}" Value="True">
+                                        <Setter Property="Data" Value="{StaticResource GlyphEyeOff}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Button>
+            </Grid>
         </Grid>
-
-        <ListBox Grid.Row="1" ItemsSource="{Binding FilteredBooks}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 ScrollViewer.VerticalScrollBarVisibility="Auto" MouseDoubleClick="BookList_OnMouseDoubleClick">
-            <ListBox.ItemsPanel>
-                <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Margin" Value="0,0,0,7" />
-                    <Setter Property="Padding" Value="0" />
-                    <Setter Property="Background" Value="Transparent" />
-                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                    <Setter Property="Template">
-                        <Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value>
-                    </Setter>
+        <ListBox x:Name="BookList" Grid.Row="2" ItemsSource="{Binding FilteredBooks}"
+                 VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 MouseDoubleClick="BookList_OnMouseDoubleClick" KeyDown="BookList_OnKeyDown">
+            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SubtleVerticalScrollBar}"/></ListBox.Resources>
+            <ListBox.Style>
+                <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                    <Setter Property="Visibility" Value="{Binding HasFilteredBooks, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Setter Property="ItemTemplate" Value="{StaticResource BookRow}"/>
+                    <Setter Property="ItemContainerStyle" Value="{StaticResource ShelfItem}"/>
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding ShowBookCovers}" Value="True"/>
+                                <Condition Binding="{Binding LibraryGridView}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="ItemsPanel" Value="{StaticResource GridPanel}"/>
+                            <Setter Property="ItemTemplate" Value="{StaticResource BookTile}"/>
+                            <Setter Property="ItemContainerStyle" Value="{StaticResource TileContainer}"/>
+                            <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding ShelfSection}" Value="书签">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
                 </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <Border Height="76" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1" CornerRadius="7" Padding="14,10">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" MinWidth="0"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Grid.Row="1" Margin="0,3,12,0" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
-                                <Run Text="{Binding Status, Converter={StaticResource StatusConverter}}"/><Run Text=" · "/>
-                                <Run Text="{Binding Progress, Converter={StaticResource ProgressConverter}}"/><Run Text=" · "/>
-                                <Run Text="{Binding Format}"/><Run Text=" · "/>
-                                <Run Text="{Binding LastOpenedAt, Converter={StaticResource DateConverter}}"/>
-                            </TextBlock>
-                            <ProgressBar Grid.Row="2" Height="3" Minimum="0" Maximum="1" Value="{Binding Progress}"
-                                         Style="{StaticResource ModernProgressBar}" Margin="0,7,12,0" VerticalAlignment="Bottom"/>
-
-                            <Button Grid.Column="1" Grid.RowSpan="3" Content="阅读" Padding="13,7" VerticalAlignment="Center"
-                                    Command="{Binding DataContext.OpenBookCommand, ElementName=Root}" CommandParameter="{Binding}"/>
-                            <Button Grid.Column="2" Grid.RowSpan="3" Width="34" Height="34" Padding="0" Margin="5,0,0,0"
-                                    Content="•••" FontSize="11" VerticalAlignment="Center" Background="Transparent"
-                                    BorderThickness="0" ToolTip="更多操作" Click="MoreButton_OnClick">
-                                <Button.ContextMenu>
-                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                        <MenuItem Header="编辑书名" Tag="{Binding}" Click="RenameBookMenuItem_OnClick"/>
-                                        <MenuItem Header="重新定位源文件" Tag="{Binding}" Click="RelinkBookMenuItem_OnClick"/>
-                                        <Separator/>
-                                        <MenuItem Header="清除阅读历史" Tag="{Binding}" Click="ClearHistoryMenuItem_OnClick"/>
-                                        <MenuItem Header="从书架移除" Tag="{Binding}" Click="RemoveBookMenuItem_OnClick"/>
-                                    </ContextMenu>
-                                </Button.ContextMenu>
-                            </Button>
-
-                            <TextBlock Grid.ColumnSpan="3" Text="源文件不可用" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                       Foreground="{StaticResource DangerBrush}" FontSize="10" Margin="0,0,78,0">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers><DataTrigger Binding="{Binding SourceAvailable}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
+            </ListBox.Style>
         </ListBox>
-
-        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="书架还是空的" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="导入 TXT 或 EPUB 后会显示在这里。" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,12"/>
-            <Button Content="导入第一本书" Command="{Binding ImportBooksCommand}"/>
+        <ListBox x:Name="BookmarkList" Grid.Row="2" ItemsSource="{Binding ShelfBookmarks}"
+                 ItemContainerStyle="{StaticResource ShelfItem}" ItemTemplate="{StaticResource BookmarkRow}"
+                 VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SubtleVerticalScrollBar}"/></ListBox.Resources>
+            <ListBox.Style>
+                <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ShelfSection}" Value="书签">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ListBox.Style>
+        </ListBox>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Center">
+            <ScrollViewer.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SubtleVerticalScrollBar}"/></ScrollViewer.Resources>
+            <ScrollViewer.Style>
+                <Style TargetType="ScrollViewer">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasBooks}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ScrollViewer.Style>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8">
+                <Path Data="{StaticResource GlyphBook}" Style="{StaticResource LineIcon}" Stroke="{DynamicResource TextSecondaryBrush}"
+                      Width="39" Height="34" StrokeThickness="2.5" Margin="0,0,0,24" HorizontalAlignment="Center"/>
+                <TextBlock Text="把第一本书放上书架" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="拖入 TXT 或 EPUB，原文件保留在本机原位置。" TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,14,0,20"/>
+                <Button Style="{StaticResource PrimaryButton}" Content="导入第一本书" HorizontalAlignment="Center"
+                        Padding="20,9" Command="{Binding ImportBooksCommand}"/>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center">
             <StackPanel.Style>
                 <Style TargetType="StackPanel">
                     <Setter Property="Visibility" Value="Collapsed"/>
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasFilteredBooks}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding HasFilteredBooks}" Value="False"/>
-                                <Condition Binding="{Binding HasBooks}" Value="False"/>
+                                <Condition Binding="{Binding ShelfSection}" Value="书签"/>
+                                <Condition Binding="{Binding ShelfBookmarks.Count}" Value="0"/>
                             </MultiDataTrigger.Conditions>
                             <Setter Property="Visibility" Value="Visible"/>
                         </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding HasBooks}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     </Style.Triggers>
                 </Style>
             </StackPanel.Style>
-        </StackPanel>
-
-        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="未找到匹配的书籍" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="换个关键词或调整筛选条件后再试。" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,12"/>
-            <Button Content="清除搜索和筛选" Click="ClearLibrarySearch_OnClick"/>
-            <StackPanel.Style>
-                <Style TargetType="StackPanel">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                    <Style.Triggers>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding HasFilteredBooks}" Value="False"/>
-                                <Condition Binding="{Binding HasBooks}" Value="True"/>
-                            </MultiDataTrigger.Conditions>
-                            <Setter Property="Visibility" Value="Visible"/>
-                        </MultiDataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </StackPanel.Style>
+            <TextBlock FontSize="17" FontWeight="SemiBold" TextAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                        <Setter Property="Text" Value="未找到匹配的书籍"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShelfSection}" Value="最近阅读"><Setter Property="Text" Value="暂无符合条件的阅读记录"/></DataTrigger>
+                            <DataTrigger Binding="{Binding ShelfSection}" Value="书签"><Setter Property="Text" Value="暂无符合条件的书签"/></DataTrigger>
+                            <DataTrigger Binding="{Binding LoadingShelfBookmarks}" Value="True"><Setter Property="Text" Value="正在读取书签…"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <Button Content="清除搜索和筛选" HorizontalAlignment="Center" Margin="0,16,0,0" Click="ClearLibrarySearch_OnClick">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding LibraryQuery}" Value=""/>
+                                    <Condition Binding="{Binding LibraryFilter}" Value="全部"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
         </StackPanel>
     </Grid>
 </UserControl>

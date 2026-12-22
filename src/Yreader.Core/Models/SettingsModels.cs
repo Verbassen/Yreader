@@ -40,6 +40,7 @@ public sealed record HotkeyBinding(HotkeyAction Action, HotkeyModifiers Modifier
 
 public sealed class ReaderAppearanceSettings
 {
+    public bool ShowChapterArt { get; set; } = true;
     public string Theme { get; set; } = "Mist";
     public string FontFamily { get; set; } = "Microsoft YaHei UI";
     public string? FontAssetId { get; set; }
@@ -51,6 +52,7 @@ public sealed class ReaderAppearanceSettings
     public double TextOpacity { get; set; } = 1;
     public double BackgroundOpacity { get; set; } = 1;
     public double LineHeight { get; set; } = 1.65;
+    public double CharacterSpacing { get; set; }
     public double ParagraphSpacing { get; set; } = 10;
     public double FirstLineIndent { get; set; } = 2;
     public bool WordWrap { get; set; } = true;
@@ -112,8 +114,17 @@ public sealed class FirstUseSettings
     public bool TrayCloseExplained { get; set; }
 }
 
+// The book's locator stays in SQLite and typography stays in Appearance. A null
+// session means the application was not on a reading surface when it exited.
+public sealed record ReadingSessionState(
+    Guid BookId,
+    double Left, double Top, double Width, double Height,
+    bool Transparent, bool FullScreen, bool Maximized, bool Topmost,
+    bool HeaderVisible, bool SidePanelVisible, double SidePanelWidth, bool BookmarksVisible);
+
 public sealed class AppSettings
 {
+    public ReadingSessionState? LastReading { get; set; }
     public int SchemaVersion { get; set; } = 1;
     public bool MinimizeOnCloseButton { get; set; } = true;
     public bool TransparentTextDragEnabled { get; set; } = true;
@@ -131,6 +142,9 @@ public sealed class AppSettings
         HotkeyBinding.MatchFontDefault
     ];
     public string LibrarySort { get; set; } = "RecentlyOpened";
+    // Keep the shelf text-only until the user explicitly enables artwork.
+    public bool ShowBookCovers { get; set; }
+    public bool LibraryGridView { get; set; } = true;
     public string? CustomChapterRegex { get; set; }
 }
 

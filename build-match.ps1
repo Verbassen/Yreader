@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
-    [string]$Version = '1.3.0',
+    [string]$Version = '1.7.0',
     [switch]$SkipInstaller,
     [switch]$Offline
 )
@@ -38,12 +38,23 @@ try {
 if ($testExit -ne 0) { throw 'Tests failed.' }
 & $dotnet publish (Join-Path $projectRoot 'src\Yreader.App\Yreader.App.csproj') -c $Configuration -r win-x64 --self-contained true --no-restore -m:1 -p:UseSharedCompilation=false -p:PublishSingleFile=false -p:PublishTrimmed=false "-p:Version=$Version" -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
-if (Test-Path -LiteralPath (Join-Path $publishDir 'Data')) { throw 'Release unexpectedly contains personal data.' }
+foreach ($privateFolder in 'Data', 'UserData', 'UserDataBackups') {
+    if (Test-Path -LiteralPath (Join-Path $publishDir $privateFolder)) { throw 'Release unexpectedly contains personal data.' }
+}
 if ((Get-Content -LiteralPath (Join-Path $publishDir 'Yreader.deps.json') -Raw) -match 'OnnxRuntime|FontIdClassifier') { throw 'Model dependency found in Match edition.' }
 New-Item -ItemType File -Path (Join-Path $publishDir 'portable.flag') | Out-Null
 Copy-Item -LiteralPath (Join-Path $projectRoot "docs\release-$Version.md") -Destination (Join-Path $publishDir 'README-Match.md')
 Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $portableZip -CompressionLevel Optimal
 if ((Get-Item -LiteralPath $portableZip).Length -gt 100MB) { throw 'Portable package exceeds 100 MB.' }
+$archive = [IO.Compression.ZipFile]::OpenRead($portableZip)
+try {
+    if (-not $archive.GetEntry('Yreader.exe') -or -not $archive.GetEntry('portable.flag')) {
+        throw 'Portable package is missing its launcher or portable mode flag.'
+    }
+    if ($archive.Entries.FullName -match '(^|[\\/])(Data|UserData|UserDataBackups)([\\/]|$)') {
+        throw 'Private data directory found in portable package.'
+    }
+} finally { $archive.Dispose() }
 if (-not $SkipInstaller) {
     $iscc = Join-Path $workspaceRoot '.tools\innosetup\ISCC.exe'
     if (-not (Test-Path -LiteralPath $iscc)) { throw 'Inno Setup is unavailable; rerun with -SkipInstaller to make only a portable build.' }

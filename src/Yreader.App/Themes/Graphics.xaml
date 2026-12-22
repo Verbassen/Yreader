@@ -1,0 +1,253 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Decorative panels are cropped in the renderer, without inserting text into the document. -->
+    <BitmapImage x:Key="StationDay" UriSource="/Yreader;component/Assets/StationDay.png"
+                 SourceRect="368,70,1216,282" CacheOption="OnLoad"/>
+    <BitmapImage x:Key="StationNight" UriSource="/Yreader;component/Assets/StationNight.png"
+                 SourceRect="368,70,1216,282" CacheOption="OnLoad"/>
+    <Style x:Key="LineIcon" TargetType="Path">
+        <Setter Property="Width" Value="17"/>
+        <Setter Property="Height" Value="17"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="Stroke" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="StrokeThickness" Value="1.45"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+
+    <GeometryGroup x:Key="GlyphArrowRight">
+        <PathGeometry Figures="M3.5 12h17l-7-7m7 7-7 7"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphArrowUpRight">
+        <PathGeometry Figures="M5 19 19 5H7m12 0v12"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphBack">
+        <PathGeometry Figures="M20.5 12h-17l7-7M3.5 12l7 7"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphBook">
+        <PathGeometry Figures="M12 6.25Q8.6 3.65 2.5 4.5V18Q8.35 17.2 12 20Q15.65 17.2 21.5 18V4.5Q15.4 3.65 12 6.25V20"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphBookmark">
+        <PathGeometry Figures="M6 20V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v15l-6-4.1L6 20Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphBookmarkPlus">
+        <PathGeometry Figures="M6 20V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4M6 20l6-4M17.5 12v9M13 16.5h9"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphCheck">
+        <PathGeometry Figures="m4 12 5 5L20 6"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphCheckCircle">
+        <EllipseGeometry Center="12,12" RadiusX="9.25" RadiusY="9.25"/>
+        <PathGeometry Figures="m7.5 12 3.1 3.2 6-6.4"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphChevronDown">
+        <PathGeometry Figures="m5.5 9 6.5 6.5L18.5 9"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphChevronLeft">
+        <PathGeometry Figures="M15 5.5 8.5 12l6.5 6.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphChevronRight">
+        <PathGeometry Figures="m9 5.5 6.5 6.5L9 18.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphChevronUp">
+        <PathGeometry Figures="m5.5 15 6.5-6.5 6.5 6.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphClock">
+        <EllipseGeometry Center="12,12" RadiusX="9.25" RadiusY="9.25"/>
+        <PathGeometry Figures="M12 6.5V12l4.25 2.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphClose">
+        <PathGeometry Figures="M5 5l14 14M19 5 5 19"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphCollapse">
+        <PathGeometry Figures="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphCopy">
+        <RectangleGeometry Rect="7.5,7.5,13.5,14" RadiusX="2" RadiusY="2"/>
+        <PathGeometry Figures="M16 4.5q0-2-2-2H5q-2 0-2 2V14q0 2 2 2"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphDown">
+        <PathGeometry Figures="M12 3v18l-7-7m7 7 7-7"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphDownload">
+        <PathGeometry Figures="M12 2.5V16m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphEdit">
+        <PathGeometry Figures="M3 21l1.1-5.1L16.6 3.4q1.4-1.4 2.8 0l1.2 1.2q1.4 1.4 0 2.8L8.1 19.9ZM14.7 5.3l4 4"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphExpand">
+        <PathGeometry Figures="M4 10V4h6M4 4l6.25 6.25M20 14v6h-6m6 0-6.25-6.25"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphEye">
+        <PathGeometry Figures="M2 12C7 2.8 17 2.8 22 12 17 21.2 7 21.2 2 12Z"/>
+        <EllipseGeometry Center="12,12" RadiusX="3.1" RadiusY="3.1"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphEyeOff">
+        <PathGeometry Figures="M3 3l18 18M9 5.5Q16.25 3.45 22 12q-1.25 2.1-3 3.6M5.3 7.3A16.3 16.3 0 0 0 2 12q5.7 9 14.6 5.9M9.8 9.8a3.1 3.1 0 0 0 4.4 4.4"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphFilter">
+        <PathGeometry Figures="M2.5 4h19l-7.4 9v6l-4.2 2v-8Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphFolder">
+        <PathGeometry Figures="M2.5 6q0-2 2-2H10l2.6 3h6.9q2 0 2 2v9q0 2-2 2h-15q-2 0-2-2Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphFont">
+        <PathGeometry Figures="M2 19 7.8 5l5.6 14M4 14.2h7.4m9.6 4.5v-6.3q0-2.4-2.9-2.4-1.8 0-2.9 1.1m5.8 2.8q-6.4-.5-6.4 2.8c0 3.4 4.4 3.1 6.4.4"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphFullscreen">
+        <PathGeometry Figures="M3.5 9V3.5H9m6 0h5.5V9M3.5 15v5.5H9m6 0h5.5V15"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphGrid">
+        <RectangleGeometry Rect="3,3,7,7" RadiusX="1.15" RadiusY="1.15"/>
+        <RectangleGeometry Rect="3,14,7,7" RadiusX="1.15" RadiusY="1.15"/>
+        <RectangleGeometry Rect="14,3,7,7" RadiusX="1.15" RadiusY="1.15"/>
+        <RectangleGeometry Rect="14,14,7,7" RadiusX="1.15" RadiusY="1.15"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphHelp">
+        <EllipseGeometry Center="12,12" RadiusX="9.25" RadiusY="9.25"/>
+        <PathGeometry Figures="M9 9a3 3 0 0 1 6 0c0 2.6-3 2.5-3 4.8"/>
+        <EllipseGeometry Center="12,17" RadiusX="1.1" RadiusY="1.1"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphHistory">
+        <PathGeometry Figures="M2.5 5v5h5m-5 0a9.3 9.3 0 1 1 1.6 7M12 7v5l3.5 2"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphHome">
+        <PathGeometry Figures="M2.5 11 12 3l9.5 8m-17-1.6V20h5v-6h5v6h5V9.4"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphInfo">
+        <EllipseGeometry Center="12,12" RadiusX="9.25" RadiusY="9.25"/>
+        <PathGeometry Figures="M12 11v6"/>
+        <EllipseGeometry Center="12,7.25" RadiusX="1.1" RadiusY="1.1"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphKeyboard">
+        <RectangleGeometry Rect="2,5,20,14" RadiusX="2" RadiusY="2"/>
+        <PathGeometry Figures="M5.7 9h.2m4 0h.2m4 0h.2m4 0h.2M5.7 12.3h.2m4 0h.2m4 0h.2m4 0h.2M8.5 15.6h7"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphLibrary">
+        <RectangleGeometry Rect="3,4,4,16" RadiusX="0.7" RadiusY="0.7"/>
+        <PathGeometry Figures="M11 4v16M14 5l3.65-1.05 4.2 15.1L18.2 20Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphLink">
+        <PathGeometry Figures="m10 14 4-4M7 11l-2.5 2.5a4.25 4.25 0 0 0 6 6L13 17m4-4 2.5-2.5a4.25 4.25 0 0 0-6-6L11 7"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphList">
+        <PathGeometry Figures="M8 5.5h13M8 12h13M8 18.5h13"/>
+        <EllipseGeometry Center="3.5,5.5" RadiusX="1.1" RadiusY="1.1"/>
+        <EllipseGeometry Center="3.5,12" RadiusX="1.1" RadiusY="1.1"/>
+        <EllipseGeometry Center="3.5,18.5" RadiusX="1.1" RadiusY="1.1"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphLogo" Transform="1 0 0 .83 0 1.85">
+        <PathGeometry Figures="M2.5 2.65 8.6 5.4Q11 6.45 12 8.45Q13 6.45 15.4 5.4L21.5 2.65V4.1L15.8 6.7Q13 8 12 11Q11 8 8.2 6.7L2.5 4.1Z M.65 4.95 7.75 8.1Q11.45 9.7 11.45 13.65V20.2L7.8 21.8V15.3Q7.8 13.8 6.3 13.1L.65 10.6Z M23.35 4.95 16.25 8.1Q12.55 9.7 12.55 13.65V20.2L16.2 18.6V15.3Q16.2 13.8 17.7 13.1L23.35 10.6Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMaximize">
+        <RectangleGeometry Rect="5,5,14,14" RadiusX="0.6" RadiusY="0.6"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMenu">
+        <PathGeometry Figures="M3 5.5h18M3 12h18M3 18.5h18"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMinimize">
+        <PathGeometry Figures="M4.5 12h15"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMinus">
+        <PathGeometry Figures="M4 12h16"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMonitor">
+        <RectangleGeometry Rect="2.5,3.5,19,13.5" RadiusX="2" RadiusY="2"/>
+        <PathGeometry Figures="M12 17v3.5m-4 0h8"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMoon">
+        <PathGeometry Figures="M20.8 14.9A9.2 9.2 0 0 1 9.15 3.2 9.05 9.05 0 1 0 20.8 14.9Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMore">
+        <EllipseGeometry Center="4.5,12" RadiusX="1.6" RadiusY="1.6"/>
+        <EllipseGeometry Center="12,12" RadiusX="1.6" RadiusY="1.6"/>
+        <EllipseGeometry Center="19.5,12" RadiusX="1.6" RadiusY="1.6"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMouse">
+        <RectangleGeometry Rect="5.25,2,13.5,20" RadiusX="6.75" RadiusY="6.75"/>
+        <PathGeometry Figures="M12 6.5v3"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphMove">
+        <PathGeometry Figures="M12 2v20m-3-3 3 3 3-3M9 5l3-3 3 3M2 12h20m-3-3 3 3-3 3M5 9l-3 3 3 3"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphOpacity">
+        <EllipseGeometry Center="12,12" RadiusX="9.25" RadiusY="9.25"/>
+        <PathGeometry Figures="M12 2.75a9.25 9.25 0 0 1 0 18.5Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphPages">
+        <RectangleGeometry Rect="3,3,13,17" RadiusX="1.5" RadiusY="1.5"/>
+        <PathGeometry Figures="M7 7h5m-5 4h5m-5 4h3m10-9v13q0 2-2 2"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphPause">
+        <RectangleGeometry Rect="5.5,4,4.1,16" RadiusX="0.8" RadiusY="0.8"/>
+        <RectangleGeometry Rect="14.4,4,4.1,16" RadiusX="0.8" RadiusY="0.8"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphPin">
+        <PathGeometry Figures="M8 3h8m-7 0-.75 8-3 3v1h13.5v-1l-3-3L15 3m-3 12v6.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphPlay">
+        <PathGeometry Figures="M6.5 4.55q0-1.45 1.3-.7L20 11.2q1.3.8 0 1.6L7.8 20.15q-1.3.75-1.3-.7Z"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphPlus">
+        <PathGeometry Figures="M4 12h16m-8-8v16"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphRedo">
+        <PathGeometry Figures="M20 4.5v6h-6M20 10.5Q17 6 11.5 6c-9.5 0-11 13-1 13h5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphRefresh">
+        <PathGeometry Figures="M20.5 4v5h-5m5 0A8.7 8.7 0 0 0 4 9m-.5 11v-5h5m-5 0A8.7 8.7 0 0 0 20 15"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphRestore">
+        <RectangleGeometry Rect="4,8,12,12" RadiusX="0.7" RadiusY="0.7"/>
+        <PathGeometry Figures="M8 8V4h12v12h-4"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphScan">
+        <PathGeometry Figures="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M2 12h20"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphScroll">
+        <PathGeometry Figures="M4 5h10M4 12h10M4 19h10m5-15v16m-2.5-2.5L19 20l2.5-2.5M16.5 6.5 19 4l2.5 2.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphSearch">
+        <EllipseGeometry Center="10.5,10.5" RadiusX="7.15" RadiusY="7.15"/>
+        <PathGeometry Figures="M15.65 15.65 21 21"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphSettings">
+        <PathGeometry Figures="m10.05 2.5-.6 2.25a7.8 7.8 0 0 0-2.5 1.4l-2.2-.6-2.02 3.4 1.7 1.7a7.6 7.6 0 0 0 0 2.7l-1.7 1.7 2.02 3.4 2.2-.6a7.8 7.8 0 0 0 2.5 1.4l.6 2.25h3.9l.6-2.25a7.8 7.8 0 0 0 2.5-1.4l2.2.6 2.02-3.4-1.7-1.7a7.6 7.6 0 0 0 0-2.7l1.7-1.7-2.02-3.4-2.2.6a7.8 7.8 0 0 0-2.5-1.4l-.6-2.25Z"/>
+        <EllipseGeometry Center="12,12" RadiusX="3.2" RadiusY="3.2"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphShield">
+        <PathGeometry Figures="M12 2.5Q8.8 5 4 5.5V11q0 6.9 8 10.5 8-3.6 8-10.5V5.5Q15.2 5 12 2.5ZM8.5 12l2.35 2.4L16 9"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphSidebar">
+        <RectangleGeometry Rect="2.5,3.5,19,17" RadiusX="1.8" RadiusY="1.8"/>
+        <PathGeometry Figures="M9 3.5v17"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphSkipBack">
+        <PathGeometry Figures="M10.5 5.5 4 12l6.5 6.5M20 5.5 13.5 12l6.5 6.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphSkipNext">
+        <PathGeometry Figures="M13.5 5.5 20 12l-6.5 6.5M4 5.5l6.5 6.5L4 18.5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphSparkle">
+        <PathGeometry Figures="M10 4q.9 8.1 8.5 9Q10.9 13.9 10 22q-.9-8.1-8.5-9Q9.1 12.1 10 4ZM19 2v6m-3-3h6"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphSun">
+        <EllipseGeometry Center="12,12" RadiusX="4.7" RadiusY="4.7"/>
+        <PathGeometry Figures="M12 1.8V4M12 20v2.2M1.8 12H4m16 0h2.2M4.8 4.8l1.55 1.55m11.3 11.3 1.55 1.55M4.8 19.2l1.55-1.55m11.3-11.3 1.55-1.55"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphTrash">
+        <PathGeometry Figures="M3 6h18M9 6V3h6v3M5.5 6l.7 13q.1 2 2 2h7.6q1.9 0 2-2l.7-13M10 10v7m4-7v7"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphUndo">
+        <PathGeometry Figures="M4 4.5v6h6M4 10.5Q7 6 12.5 6c9.5 0 11 13 1 13h-5"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphUp">
+        <PathGeometry Figures="M12 21V3l-7 7m7-7 7 7"/>
+    </GeometryGroup>
+    <GeometryGroup x:Key="GlyphVolume">
+        <PathGeometry Figures="M3 9h4l5-4.5v15L7 15H3ZM16 8q3 4 0 8m3-11q5 7 0 14"/>
+    </GeometryGroup>
+</ResourceDictionary>

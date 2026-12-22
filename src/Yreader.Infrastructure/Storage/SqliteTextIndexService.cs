@@ -65,6 +65,7 @@ public sealed class SqliteTextIndexService(DataPathProvider paths) : ITextIndexS
             return [];
         }
 
+        query = query.Trim();
         var ftsQuery = BuildFtsQuery(query);
         var useSubstringSearch = query.Any(character => character > 127);
         await using var connection = new SqliteConnection(_connectionString);
@@ -72,33 +73,38 @@ public sealed class SqliteTextIndexService(DataPathProvider paths) : ITextIndexS
         await using var command = connection.CreateCommand();
         command.CommandText = useSubstringSearch
             ? """
-                SELECT ChapterKey, ChapterTitle, CharacterOffset, Percentage,
-                       substr(Content, max(1, instr(Content, $plain) - 20), length($plain) + 40)
+                SELECT ChapterKey, ChapterTitle, CharacterOffset, Percentage, Content, NULL
                 FROM SearchChunks
                 WHERE BookId = $book AND instr(Content, $plain) > 0
                 ORDER BY rowid LIMIT $limit;
                 """
             : """
-                SELECT ChapterKey, ChapterTitle, CharacterOffset, Percentage,
+                SELECT ChapterKey, ChapterTitle, CharacterOffset, Percentage, Content,
                        snippet(SearchChunks, 5, '【', '】', '…', 24)
                 FROM SearchChunks
                 WHERE SearchChunks MATCH $query AND BookId = $book
                 ORDER BY rank LIMIT $limit;
                 """;
         command.Parameters.AddWithValue("$query", ftsQuery);
-        command.Parameters.AddWithValue("$plain", query.Trim());
+        command.Parameters.AddWithValue("$plain", query);
         command.Parameters.AddWithValue("$book", bookId.ToString("D"));
         command.Parameters.AddWithValue("$limit", Math.Clamp(limit, 1, 500));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var results = new List<SearchResult>();
         while (await reader.ReadAsync(cancellationToken))
         {
+            // Reader offsets count UTF-16 units. SQLite instr() counts code points instead.
+            var content = reader.GetString(4);
+            var hit = content.IndexOf(query, useSubstringSearch ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            var context = useSubstringSearch
+                ? content[Math.Max(0, hit - 20)..Math.Min(content.Length, hit + query.Length + 20)]
+                : reader.GetString(5);
             results.Add(new SearchResult(
                 bookId,
                 reader.GetString(0),
                 reader.GetString(1),
-                reader.GetInt32(2),
-                reader.GetString(4),
+                reader.GetInt32(2) + Math.Max(0, hit),
+                context,
                 reader.GetDouble(3)));
         }
 

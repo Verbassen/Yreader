@@ -1,0 +1,205 @@
+<Window x:Class="Yreader.App.Fonts.FontMatchWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:Yreader.App.Fonts"
+    Title="截图匹配排版" Width="956" SizeToContent="Height" FontSize="14"
+    FontFamily="Segoe UI, Microsoft YaHei UI" Foreground="{DynamicResource TextPrimaryBrush}"
+    WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+    Topmost="True" Background="Transparent" AllowsTransparency="True" UseLayoutRounding="True">
+    <Window.Resources>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="StepButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Shape" CornerRadius="5" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shape" Property="Background" Value="{DynamicResource HoverOverlayBrush}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shape" Property="Background" Value="{DynamicResource SelectionOverlayBrush}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Geometry x:Key="Scan">M1 7V4Q1 1 4 1H7M13 1H16Q19 1 19 4V7M19 13V16Q19 19 16 19H13M7 19H4Q1 19 1 16V13M1 10H19</Geometry>
+    </Window.Resources>
+    <Border Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="13">
+        <StackPanel x:Name="_body">
+            <DockPanel Background="Transparent" Height="66" Margin="28,0,18,0" x:Name="FontMatchDragHandle" Cursor="Arrow">
+                <Button x:Name="CloseCard" Cursor="Arrow" Width="36" DockPanel.Dock="Right" ToolTip="关闭 (Esc)" AutomationProperties.Name="关闭"
+                        Height="34" Style="{StaticResource StepButton}">
+                    <Path Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" Data="M1 1L13 13M1 13L13 1"/>
+                </Button>
+                <Border DockPanel.Dock="Right" Background="{DynamicResource BorderBrush}" Width="1" Height="17" Margin="18,0,11,0"/>
+                <CheckBox x:Name="Guides" DockPanel.Dock="Right" IsChecked="True" VerticalAlignment="Center"
+                          Content="对齐线" Cursor="Hand" FontSize="13" Foreground="{DynamicResource MutedBrush}">
+                    <CheckBox.Template>
+                        <ControlTemplate TargetType="CheckBox">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <Border x:Name="Track" Background="{DynamicResource MutedBrush}" Width="32" Height="18" Margin="9,0,0,0" CornerRadius="9" Padding="3">
+                                    <Ellipse x:Name="Dot" Fill="{DynamicResource InputBrush}" Width="12" HorizontalAlignment="Left"/>
+                                </Border>
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Track" Property="Background" Value="{DynamicResource ActionBrush}"/>
+                                    <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </CheckBox.Template>
+                </CheckBox>
+                <Path Data="{StaticResource Scan}" Stroke="{DynamicResource ActionBrush}" StrokeThickness="1.7" VerticalAlignment="Center"/>
+                <TextBlock Margin="12,0,0,0" Text="截图匹配排版" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="拖动移动卡片"/>
+            </DockPanel>
+            <ComboBox x:Name="_groups" Visibility="Collapsed" Margin="28,0,28,12" MaxDropDownHeight="170" AutomationProperties.Name="文字组"/>
+            <Expander x:Name="_spacingComparison" Header="四行行距对照" IsExpanded="True" Margin="28,0,28,0">
+                <Expander.Template>
+                    <ControlTemplate TargetType="Expander">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Expander.Template>
+                <Border Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="9">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource HoverOverlayBrush}" CornerRadius="8,0,0,8" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource BorderBrush}"/>
+                        <DockPanel Margin="26,17,24,11">
+                            <DockPanel DockPanel.Dock="Top" Margin="4,0,5,13" TextElement.Foreground="{DynamicResource MutedBrush}">
+                                <Path Data="{StaticResource Scan}" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.4" Stroke="{DynamicResource MutedBrush}"/>
+                                <TextBlock Margin="8,0" Text="截图原样" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="SourceMetric" ToolTip="字中心距为相邻汉字的中心距离，行距为相邻正文行的距离。" TextAlignment="Right" Style="{StaticResource Caption}"/>
+                            </DockPanel>
+                            <ScrollViewer x:Name="SourceView" Height="194" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                <Grid VerticalAlignment="Top">
+                                    <Image x:Name="_spacingSource" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,10,5,8"/>
+                                    <Canvas x:Name="SourceRules" IsHitTestVisible="False"/>
+                                </Grid>
+                            </ScrollViewer>
+                        </DockPanel>
+                        <DockPanel Grid.Column="1" Margin="26,17,24,11">
+                            <DockPanel DockPanel.Dock="Top" Margin="4,0,5,13" TextElement.Foreground="{DynamicResource ActionBrush}">
+                                <Path Data="M1 2Q5 1 8 3Q11 1 15 2V14Q11 13 8 15Q5 13 1 14ZM8 3V15" StrokeThickness="1.4" Stroke="{DynamicResource ActionBrush}"/>
+                                <TextBlock x:Name="PreviewTitle" Margin="8,0" Text="阅读预览" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="PreviewMetric" ToolTip="按阅读窗口的显示缩放计算，字中心距约等于全角字号加额外字距。" TextAlignment="Right" Style="{StaticResource Caption}" Foreground="{DynamicResource ActionBrush}"/>
+                            </DockPanel>
+                            <Grid Height="{Binding ElementName=SourceView, Path=Height}" ClipToBounds="True">
+                                <TextBlock x:Name="_preview" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                <FlowDocumentScrollViewer x:Name="_spacingPreview" IsToolBarVisible="False" Background="Transparent"
+                                    BorderThickness="0" Padding="0" Margin="5,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                                <Canvas x:Name="PreviewRules" ClipToBounds="True" IsHitTestVisible="False"/>
+                            </Grid>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+            </Expander>
+            <ProgressBar x:Name="_progress" Visibility="Collapsed" Height="4" Margin="28,0,28,0" Minimum="0" Maximum="1" Foreground="{DynamicResource ActionBrush}"/>
+            <ScrollViewer x:Name="ControlsView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="28,0,28,0">
+                <StackPanel MinWidth="744">
+                    <Grid Margin="0,19,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.40*"/><ColumnDefinition Width="15"/>
+                            <ColumnDefinition Width=".85*"/><ColumnDefinition Width="15"/>
+                            <ColumnDefinition Width=".94*"/><ColumnDefinition Width="15"/>
+                            <ColumnDefinition Width="1.1*"/><ColumnDefinition Width="15"/>
+                            <ColumnDefinition Width="1.02*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="6"/><RowDefinition Height="40"/></Grid.RowDefinitions>
+                        <DockPanel>
+                            <CheckBox x:Name="_applyFont" Content="字体" IsChecked="True" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="FontHint" Text="搜索字体  Ctrl+F" Style="{StaticResource Caption}" TextAlignment="Right"/>
+                        </DockPanel>
+                        <local:FontChoicePicker x:Name="_fonts" Grid.Row="2" FontSize="15"/>
+                        <DockPanel Grid.Column="2">
+                            <CheckBox x:Name="_applySize" Content="字号" IsChecked="True" VerticalAlignment="Center"/>
+                            <TextBlock Text="6–96" Style="{StaticResource Caption}" TextAlignment="Right"/>
+                        </DockPanel>
+                        <Border Grid.Row="2" Grid.Column="2" BorderThickness="1" CornerRadius="6" BorderBrush="{DynamicResource BorderBrush}">
+                            <DockPanel>
+                                <Button x:Name="Minus" Style="{StaticResource StepButton}" Content="−" ToolTip="减小字号"/>
+                                <Button x:Name="Plus" DockPanel.Dock="Right" Style="{StaticResource StepButton}" Content="+" ToolTip="增大字号"/>
+                                <TextBox x:Name="_size" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0" Padding="0" FontSize="15"
+                                         BorderThickness="0" AutomationProperties.Name="阅读字号"/>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel Grid.Column="4">
+                            <CheckBox x:Name="_applyCharacterSpacing" Content="字距" VerticalAlignment="Center"
+                                      ToolTip="勾选后应用额外字距。负值收紧，0 恢复字体原有间距。"/>
+                            <Button x:Name="UseSourcePitch" Style="{StaticResource StepButton}" Width="54" Height="26"
+                                    HorizontalAlignment="Right" Content="按原图" FontSize="12" ToolTipService.ShowOnDisabled="True"
+                                    Foreground="{DynamicResource ActionBrush}" AutomationProperties.Name="按原图匹配字距"/>
+                        </DockPanel>
+                        <Border Grid.Row="2" Grid.Column="4" BorderThickness="1" CornerRadius="6" BorderBrush="{DynamicResource BorderBrush}">
+                            <DockPanel>
+                                <Button x:Name="PitchMinus" Style="{StaticResource StepButton}" Content="−" ToolTip="收紧字距"/>
+                                <Button x:Name="PitchPlus" DockPanel.Dock="Right" Style="{StaticResource StepButton}" Content="+" ToolTip="加宽字距"/>
+                                <TextBox x:Name="_characterSpacing" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0" Padding="0"
+                                         FontSize="15" BorderThickness="0" AutomationProperties.Name="额外字距"
+                                         ToolTip="与字号同单位，可输入 −2 到 12。0 使用默认字距。"/>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel Grid.Column="6">
+                            <CheckBox x:Name="_applyLineHeight" Content="行距" VerticalAlignment="Center"/>
+                            <TextBlock Text="行高倍数" Style="{StaticResource Caption}" TextAlignment="Right"/>
+                        </DockPanel>
+                        <Border Grid.Row="2" Grid.Column="6" BorderThickness="1" CornerRadius="6" BorderBrush="{DynamicResource BorderBrush}">
+                            <DockPanel>
+                                <Button x:Name="_spacingMinus" Style="{StaticResource StepButton}" Content="−" ToolTip="减小行高"/>
+                                <Button x:Name="_spacingPlus" DockPanel.Dock="Right" Style="{StaticResource StepButton}" Content="+" ToolTip="增大行高"/>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Caption}" Text="倍"/>
+                                <TextBox x:Name="_lineHeight" TextAlignment="Center" VerticalContentAlignment="Center" Margin="0" Padding="0" FontSize="15"
+                                         BorderThickness="0" ToolTip="0.5–3 倍" AutomationProperties.Name="行高倍数"/>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel Grid.Column="8">
+                            <CheckBox x:Name="_applyWeight" Content="粗细" VerticalAlignment="Center"/>
+                            <TextBlock Text="手动" Style="{StaticResource Caption}" TextAlignment="Right"/>
+                        </DockPanel>
+                        <ComboBox x:Name="_weight" Grid.Column="8" Grid.Row="2" SelectedValuePath="Tag" Margin="0" FontSize="15" AutomationProperties.Name="粗细"/>
+                    </Grid>
+                    <TextBlock x:Name="_recognition" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,14,0,0"/>
+                    <TextBlock x:Name="_spacingMessage" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
+                    <Expander x:Name="_coverage" Visibility="Collapsed" Header="查看备用字体与具体缺字" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13">
+                        <TextBox x:Name="_coverageText" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="86" VerticalScrollBarVisibility="Auto"
+                                 Foreground="{DynamicResource MutedBrush}" Background="Transparent" BorderThickness="0" FontSize="13"/>
+                    </Expander>
+                    <WrapPanel x:Name="_suggestions" Visibility="Collapsed" Margin="0,6,0,0">
+                        <Button x:Name="Recommend" Content="改用推荐中文字体"/>
+                        <Button x:Name="OnlySize" Content="仅应用字号"/>
+                    </WrapPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <TextBlock x:Name="_message" Margin="28,18,28,22" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
+            <Border CornerRadius="0,0,12,12" Background="{DynamicResource HoverOverlayBrush}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" Padding="28,16">
+                <DockPanel>
+                    <Button x:Name="_apply" DockPanel.Dock="Right" Content="应用" MinWidth="130" Height="38" Margin="10,0,0,0" Style="{DynamicResource PrimaryButton}"/>
+                    <Button x:Name="_reselect" DockPanel.Dock="Right" Background="{DynamicResource InputBrush}" Margin="10,0,0,0" MinWidth="88" Height="38">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource Scan}" Stretch="Uniform" Width="15" Height="15" VerticalAlignment="Center" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.5"/>
+                            <TextBlock Margin="7,0,0,0" Text="重选"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="_undo" DockPanel.Dock="Right" Background="{DynamicResource InputBrush}" Content="撤销" Visibility="Collapsed" Height="38"/>
+                    <DockPanel VerticalAlignment="Center">
+                        <Path Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.3" Data="M1 2H16V12H1ZM8.5 12V15M5 15H12"/>
+                        <TextBlock Text="截图与识别均在本机完成" Style="{StaticResource Caption}" Margin="8,0,0,0" FontSize="13"/>
+                    </DockPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

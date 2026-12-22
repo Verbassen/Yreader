@@ -17,14 +17,15 @@ public static class LineSpacingPolicy
 }
 
 [Flags]
-public enum ReadingMatchFields { None = 0, Font = 1, Size = 2, LineHeight = 4, Weight = 8, All = Font | Size | LineHeight | Weight }
+public enum ReadingMatchFields { None = 0, Font = 1, Size = 2, LineHeight = 4, Weight = 8, CharacterSpacing = 16, All = Font | Size | LineHeight | Weight | CharacterSpacing }
 
-public sealed record ReadingMatchStyle(ReadingFontStyle Font, double LineHeight)
+public sealed record ReadingMatchStyle(ReadingFontStyle Font, double LineHeight, double CharacterSpacing = 0)
 {
     public ReadingMatchStyle SelectFrom(ReadingMatchStyle chosen, ReadingMatchFields fields) => new(
         new((fields & ReadingMatchFields.Font) != 0 ? chosen.Font.Family : Font.Family,
             (fields & ReadingMatchFields.Font) != 0 ? chosen.Font.AssetId : Font.AssetId,
             (fields & ReadingMatchFields.Size) != 0 ? chosen.Font.Size : Font.Size,
             (fields & ReadingMatchFields.Weight) != 0 ? chosen.Font.Weight : Font.Weight),
-        (fields & ReadingMatchFields.LineHeight) != 0 ? chosen.LineHeight : LineHeight);
+        (fields & ReadingMatchFields.LineHeight) != 0 ? chosen.LineHeight : LineHeight,
+        (fields & ReadingMatchFields.CharacterSpacing) != 0 ? chosen.CharacterSpacing : CharacterSpacing);
 }

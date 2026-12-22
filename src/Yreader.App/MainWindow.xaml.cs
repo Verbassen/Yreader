@@ -53,6 +53,8 @@ public partial class MainWindow : Window
     private readonly TransparentWindowSizePolicy _transparentWindowSizes;
     private int _readerFocusRequestVersion;
     private Thickness _transparentRestoreResizeBorder;
+    private Thickness _beforeFullScreenResizeBorder;
+    private CornerRadius _beforeFullScreenCorners;
     private bool _transparentNativeMoveSize;
     private bool _trackingNonClientMouse;
     private TaskCompletionSource<bool>? _firstUseCompletion;
@@ -71,6 +73,9 @@ public partial class MainWindow : Window
         Workspace = workspace;
         DataContext = workspace;
         InitializeComponent();
+        // Keep the ordinary reading footprint inside the working area on scaled displays.
+        Width = Math.Min(Width, Math.Max(320, SystemParameters.WorkArea.Width - 48));
+        Height = Math.Min(Height, Math.Max(260, SystemParameters.WorkArea.Height - 48));
         _transparentWindowSizes = new TransparentWindowSizePolicy(Width, Height);
         SizeChanged += (_, _) =>
         {
@@ -83,10 +88,17 @@ public partial class MainWindow : Window
             }
         };
         var version = typeof(MainWindow).Assembly.GetName().Version;
-        AppNameText.Text = version is null ? "Yreader Match" : $"Yreader Match {version.Major}.{version.Minor}.{version.Build}";
-        Title = AppNameText.Text;
+        Title = version is null ? "Yreader Match" : $"Yreader Match {version.Major}.{version.Minor}.{version.Build}";
         workspace.PropertyChanged += WorkspaceOnPropertyChanged;
         SourceInitialized += OnSourceInitialized;
+        if (workspace.CurrentPage == PageKind.Reader && workspace.Settings.LastReading is { } saved)
+        {
+            // Select the saved monitor before WPF creates the native window.
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = saved.Left;
+            Top = saved.Top;
+            SourceInitialized += RestoreReadingWindow;
+        }
         Closing += OnClosing;
         Closed += OnClosed;
         StateChanged += (_, _) => { ++_readerFocusRequestVersion; UpdateMaximizedVisual(); };
@@ -142,8 +154,8 @@ public partial class MainWindow : Window
     public void SetChromeVisible(bool visible)
     {
         HeaderPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        HeaderRow.Height = visible ? new GridLength(42) : new GridLength(0);
-        WindowFrame.CornerRadius = _compatibleMaximized ? new CornerRadius(0) : new CornerRadius(12);
+        HeaderRow.Height = visible ? new GridLength(52) : new GridLength(0);
+        WindowFrame.CornerRadius = _compatibleMaximized || Workspace.IsFullScreen ? new CornerRadius(0) : new CornerRadius(12);
     }
 
     public void SetReaderToolbarVisible(bool visible) => ReaderContent.ToolbarVisible = visible;
@@ -178,12 +190,21 @@ public partial class MainWindow : Window
 
     public void SetFullScreenVisual(bool enabled)
     {
+        if (Workspace.IsFullScreen == enabled) return;
         Workspace.IsFullScreen = enabled;
+        var chrome = WindowChrome.GetWindowChrome(this);
+        if (enabled)
+        {
+            _beforeFullScreenCorners = chrome.CornerRadius;
+            _beforeFullScreenResizeBorder = chrome.ResizeBorderThickness;
+        }
+        chrome.CornerRadius = enabled ? new CornerRadius(0) : _beforeFullScreenCorners;
+        chrome.ResizeBorderThickness = enabled ? new Thickness(0) : _beforeFullScreenResizeBorder;
         SetTransparentResizeHint(false);
         TransparentResizeAdorner.Visibility = _transparentTextMode && !enabled
             ? Visibility.Visible : Visibility.Collapsed;
         WindowFrame.BorderThickness = new Thickness(0);
-        WindowFrame.CornerRadius = enabled ? new CornerRadius(0) : new CornerRadius(12);
+        WindowFrame.CornerRadius = enabled || _compatibleMaximized ? new CornerRadius(0) : new CornerRadius(12);
     }
 
     public void RefreshReaderAppearance() => ReaderContent.RefreshAppearance();
@@ -239,7 +260,11 @@ public partial class MainWindow : Window
 
     public void MinimizeWindow() => WindowState = WindowState.Minimized;
 
-    public void ToggleMaximizeWindow() => ToggleCompatibleMaximize();
+    public void ToggleMaximizeWindow()
+    {
+        if (Workspace.IsFullScreen) ToggleFullScreen();
+        else ToggleCompatibleMaximize();
+    }
 
     public async void CloseFromWindowButton()
     {
@@ -357,8 +382,9 @@ public partial class MainWindow : Window
             var monitorInfo = new NativeMonitorInfo { Size = Marshal.SizeOf<NativeMonitorInfo>() };
             if (GetMonitorInfo(monitor, ref monitorInfo))
             {
-                var work = monitorInfo.WorkArea;
+                // WM_GETMINMAXINFO also constrains manually sized borderless windows.
                 var bounds = monitorInfo.MonitorArea;
+                var work = Workspace.IsFullScreen ? bounds : monitorInfo.WorkArea;
                 limits.MaxPosition.X = work.Left - bounds.Left;
                 limits.MaxPosition.Y = work.Top - bounds.Top;
                 limits.MaxSize.X = work.Right - work.Left;
@@ -1013,11 +1039,11 @@ public partial class MainWindow : Window
     private void UpdateMaximizedVisual()
     {
         SetTransparentResizeHint(false);
-        TransparentResizeAdorner.Visibility = _transparentTextMode && WindowState == WindowState.Normal
+        TransparentResizeAdorner.Visibility = _transparentTextMode && WindowState == WindowState.Normal && !Workspace.IsFullScreen
             ? Visibility.Visible : Visibility.Collapsed;
         _compatibleMaximized = WindowState == WindowState.Maximized;
         WindowFrame.BorderThickness = new Thickness(0);
-        WindowFrame.CornerRadius = _compatibleMaximized ? new CornerRadius(0) : new CornerRadius(12);
+        WindowFrame.CornerRadius = _compatibleMaximized || Workspace.IsFullScreen ? new CornerRadius(0) : new CornerRadius(12);
         MaximizeIcon.Data = Geometry.Parse(_compatibleMaximized
             ? "M5,3 L13,3 L13,11 M3,5 L11,5 L11,13 L3,13 Z"
             : "M3,3 L13,3 L13,13 L3,13 Z");
@@ -1037,12 +1063,14 @@ public partial class MainWindow : Window
         _allowClose = true;
         _fontMatch?.CancelForBoss();
         RememberTransparentWindowBounds();
+        Workspace.Settings.LastReading = CaptureReadingWindow();
+        var offset = Workspace.Settings.LastReading is not null ? ReaderContent.CaptureExitOffset() : null;
         Hide();
         ShowInTaskbar = false;
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1.5));
-            await Workspace.ShutdownAsync(timeout.Token);
+            await Workspace.ShutdownAsync(timeout.Token, offset);
         }
         catch (OperationCanceledException)
         {

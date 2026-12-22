@@ -2,6 +2,7 @@
              x:Name="Root"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Yreader.App.Views"
              PreviewMouseMove="Root_OnPreviewMouseMove" MouseLeave="Root_OnMouseLeave"
              IsVisibleChanged="Root_OnIsVisibleChanged" Foreground="{DynamicResource TextPrimaryBrush}">
     <UserControl.Resources>
@@ -20,76 +21,73 @@
                 <PropertyGroupDescription PropertyName="ChapterTitle"/>
             </CollectionViewSource.GroupDescriptions>
         </CollectionViewSource>
-        <Style x:Key="ReaderIconButton" TargetType="Button">
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Padding" Value="7" />
-            <Setter Property="Margin" Value="2,0" />
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource Steel100Brush}" /></Trigger>
-                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.72" /></Trigger>
-                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.35" /></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="ReaderIconButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
         </Style>
         <Style x:Key="ReaderToolbarButton" TargetType="Button" BasedOn="{StaticResource ReaderIconButton}">
-            <Setter Property="Width" Value="28" />
+            <Setter Property="Width" Value="30" />
             <Setter Property="Margin" Value="1,0" />
             <Setter Property="Padding" Value="5" />
         </Style>
-        <Style x:Key="DrawerItemButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Top" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="10,8" />
-            <Setter Property="Margin" Value="4,1" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="DrawerItemButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Margin" Value="4,1"/>
         </Style>
+        <ControlTemplate x:Key="SearchChapterHeader" TargetType="ToggleButton">
+            <Border x:Name="Heading" CornerRadius="5" Background="Transparent" Padding="7,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="18"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Path x:Name="Chevron" Style="{StaticResource LineIcon}" Data="{StaticResource GlyphChevronRight}"
+                          Stroke="{DynamicResource MutedBrush}" HorizontalAlignment="Left" Width="10" Height="10"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding ItemCount}" FontSize="12" Margin="6,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="Chevron" Property="Data" Value="{StaticResource GlyphChevronDown}"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Heading" Property="Background" Value="{DynamicResource HoverOverlayBrush}"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <Style x:Key="ChapterListItem" TargetType="ListBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="8,2,8,2" />
+            <Setter Property="Margin" Value="11,1,11,1" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="ItemSurface" Background="{TemplateBinding Background}"
-                                CornerRadius="8" SnapsToDevicePixels="True">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                CornerRadius="6" SnapsToDevicePixels="True">
+                            <Grid>
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                                <Border x:Name="CurrentMark" HorizontalAlignment="Left" Background="{DynamicResource ActionBrush}" Width="3"
+                                        Height="36" CornerRadius="1.5" Visibility="Collapsed" IsHitTestVisible="False"/>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="CurrentMark" Property="Visibility" Value="Visible"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
                                 <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource SelectionOverlayBrush}" />
                             </Trigger>
                             <MultiTrigger>
@@ -105,27 +103,31 @@
             </Setter>
         </Style>
         <Style x:Key="SidePanelTabButton" TargetType="ToggleButton">
-            <Setter Property="Width" Value="64" />
-            <Setter Property="Height" Value="40" />
-            <Setter Property="Padding" Value="19,11" />
-            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Height" Value="50" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Padding" Value="2,0" />
+            <Setter Property="Margin" Value="1,0" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="TabSurface" Background="{TemplateBinding Background}"
-                                CornerRadius="10" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <Grid Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border x:Name="TabSurface" CornerRadius="2,2,0,0" Margin="4,0" Height="3" VerticalAlignment="Bottom"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabSurface" Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource HoverOverlayBrush}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ActionBrush}"/>
+                                <Setter TargetName="TabSurface" Property="BorderThickness" Value="0,0,0,3"/>
+                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{DynamicResource ActionBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
                                 <Setter TargetName="TabSurface" Property="Background" Value="{DynamicResource NavigationSelectionBrush}" />
                             </Trigger>
                             <MultiTrigger>
@@ -194,7 +196,7 @@
 
             <Border Grid.Row="0" Grid.Column="2" x:Name="ToolbarPanel" Height="48"
                     Panel.ZIndex="20" Visibility="Hidden" Opacity="0" ClipToBounds="False"
-                    Background="#FFFCFCFD" BorderThickness="0" Padding="8,7"
+                    Background="{DynamicResource SurfaceBrush}" BorderThickness="0" Padding="8,7"
                     MouseLeftButtonDown="ToolbarPanel_OnMouseLeftButtonDown">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -203,8 +205,15 @@
                         <ColumnDefinition x:Name="ReaderToolbarRightColumn" Width="133" />
                     </Grid.ColumnDefinitions>
                     <StackPanel x:Name="ReaderToolbarLeftControls" Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left">
-                        <Button x:Name="TopSidebarToggleButton" Style="{StaticResource ReaderToolbarButton}" Click="ToggleSidePanelButton_OnClick" ToolTip="显示侧边栏"><Viewbox Width="17" Height="17"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeLineJoin="Round" Data="M2,2 L14,2 L14,14 L2,14 Z M6,2 L6,14"/></Viewbox></Button>
-                        <Button x:Name="ReaderLibraryButton" Style="{StaticResource ReaderToolbarButton}" Command="{Binding NavigateCommand}" CommandParameter="Library" ToolTip="返回书架"><Viewbox Width="18" Height="18"><Canvas Width="18" Height="18"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeLineJoin="Round" Data="M1.5,2 L4,2 L4,15 L1.5,15 Z M6,2 L8.5,2 L8.5,15 L6,15 Z M10.5,2.5 L13,1.7 L17,14.2 L14.5,15 Z"/></Canvas></Viewbox></Button>
+                        <Button x:Name="TopSidebarToggleButton" Style="{StaticResource ReaderToolbarButton}" Click="ToggleSidePanelButton_OnClick" ToolTip="显示侧边栏">
+                            <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphSidebar}" Stroke="{DynamicResource TextPrimaryBrush}" Width="16" Height="16"/>
+                        </Button>
+                        <Button x:Name="ReaderLibraryButton" Style="{StaticResource ReaderToolbarButton}" Width="Auto" Command="{Binding NavigateCommand}" CommandParameter="Library" ToolTip="返回书架">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphBack}" Stroke="{DynamicResource TextPrimaryBrush}" Width="15" Height="15"/>
+                                <TextBlock x:Name="LibraryLabel" Margin="9,0,6,0" Text="书架" VerticalAlignment="Center" FontSize="15"/>
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="ReadingModeButton" Style="{StaticResource ReaderToolbarButton}"
                                 Command="{Binding ToggleReadingViewModeCommand}" ToolTip="{Binding ReadingViewModeToolTip}">
                             <Viewbox Width="17" Height="17"><Canvas Width="24" Height="24">
@@ -213,15 +222,21 @@
                                       Data="{StaticResource PageReadingIconGeometry}" />
                             </Canvas></Viewbox>
                         </Button>
-                        <Button x:Name="ReaderBookmarkButton" Style="{StaticResource ReaderToolbarButton}" Command="{Binding AddBookmarkCommand}" ToolTip="{Binding BookmarkToolTip}"><Viewbox Width="17" Height="17"><Canvas Width="16" Height="16"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeLineJoin="Round" Data="M3,2 L10,2 L10,14 L6.5,11 L3,14 Z"/><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" Data="M12.5,4 L12.5,9 M10,6.5 L15,6.5"/></Canvas></Viewbox></Button>
-                    </StackPanel>
-                    <TextBlock x:Name="ReaderChapterTitle" Grid.Column="1" Text="{Binding CurrentChapter.Title}" Foreground="{DynamicResource ReaderChromeTextBrush}"
-                               FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="250"/>
-                    <StackPanel x:Name="ReaderToolbarRightControls" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button x:Name="ReaderMoreButton" Style="{StaticResource ReaderToolbarButton}" ToolTip="查看选项" Click="ReaderMoreButton_OnClick">
-                            <Viewbox Width="17" Height="17"><Canvas Width="16" Height="16"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.6" Data="M1,3 L15,3 M1,8 L15,8 M1,13 L15,13"/></Canvas></Viewbox>
+                        <Button x:Name="ReaderBookmarkButton" Style="{StaticResource ReaderToolbarButton}" Command="{Binding AddBookmarkCommand}" ToolTip="{Binding BookmarkToolTip}">
+                            <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphBookmarkPlus}" Stroke="{DynamicResource TextPrimaryBrush}" Width="16" Height="16"/>
                         </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="ReaderChapterTitle" Grid.Column="1" Text="{Binding CurrentDocument.Title}"
+                               Foreground="{DynamicResource ReaderChromeTextBrush}" ToolTip="{Binding CurrentChapter.Title}" FontSize="14"
+                               HorizontalAlignment="Stretch" TextAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel x:Name="ReaderToolbarRightControls" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <StackPanel x:Name="ExtendedReaderControls" Orientation="Horizontal">
+                            <Button x:Name="TypeButton" Style="{StaticResource ReaderToolbarButton}" Width="38" ToolTip="阅读排版" Click="TypeButton_OnClick">
+                                <TextBlock Text="Aa" FontFamily="Georgia" FontSize="18" FontWeight="Bold" />
+                            </Button>
+                            <Button x:Name="MatchTypeButton" Style="{StaticResource ReaderToolbarButton}" ToolTip="截图匹配排版" Click="MatchTypeButton_OnClick">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphScan}" Stroke="{DynamicResource TextPrimaryBrush}" Width="16" Height="16"/>
+                            </Button>
                             <Button x:Name="ReaderThemeButton" Style="{StaticResource ReaderToolbarButton}" Command="{Binding ToggleDarkThemeCommand}" ToolTip="{Binding ThemeToolTip}">
                                 <Viewbox Width="17" Height="17"><Canvas Width="16" Height="16">
                                     <Path x:Name="ReaderThemeIcon" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
@@ -256,42 +271,66 @@
                                 </Canvas></Viewbox>
                             </Button>
                         </StackPanel>
+                        <Button x:Name="ReaderMoreButton" Style="{StaticResource ReaderToolbarButton}" ToolTip="查看选项" Click="ReaderMoreButton_OnClick">
+                            <Viewbox Width="18" Height="18">
+                                <Canvas Width="20" Height="20">
+                                    <Path Fill="{DynamicResource TextPrimaryBrush}" Data="M1,10 A1.5,1.5 0 1 1 4,10 A1.5,1.5 0 1 1 1,10 M8.5,10 A1.5,1.5 0 1 1 11.5,10 A1.5,1.5 0 1 1 8.5,10 M16,10 A1.5,1.5 0 1 1 19,10 A1.5,1.5 0 1 1 16,10"/>
+                                </Canvas>
+                            </Viewbox>
+                        </Button>
+                        <Border x:Name="WindowSeparator" Background="{DynamicResource BorderBrush}" Width="1" Height="20" Margin="7,0,0,0"/>
                         <StackPanel x:Name="ReaderWindowControls" Orientation="Horizontal" Margin="8,0,0,0">
                         <Button x:Name="ReaderMinimizeButton" Style="{StaticResource ReaderToolbarButton}" Click="ReaderMinimizeButton_OnClick" ToolTip="最小化"><Viewbox Width="16" Height="16"><Canvas Width="16" Height="16"><Path x:Name="ReaderMinimizeIcon" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" Data="M3,8 L13,8"/></Canvas></Viewbox></Button>
                         <Button x:Name="ReaderMaximizeButton" Style="{StaticResource ReaderToolbarButton}" Click="ReaderMaximizeButton_OnClick" ToolTip="最大化"><Viewbox Width="16" Height="16"><Canvas Width="16" Height="16"><Path x:Name="ReaderMaximizeIcon" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeLineJoin="Miter" Data="M3,3 L13,3 L13,13 L3,13 Z"/><Path x:Name="ReaderMaximizeTitleBar" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.8" Data="M3,3 L13,3"/></Canvas></Viewbox></Button>
                         <Button x:Name="ReaderCloseButton" Style="{StaticResource ReaderToolbarButton}" Click="ReaderCloseButton_OnClick" ToolTip="关闭"><Viewbox Width="16" Height="16"><Canvas Width="16" Height="16"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" Data="M3,3 L13,13 M13,3 L3,13"/></Canvas></Viewbox></Button>
                         </StackPanel>
                     </StackPanel>
-                    <Line x:Name="TopChromeSeparator" Grid.ColumnSpan="3" VerticalAlignment="Bottom"
-                          Margin="0,0,0,-7" X1="0" X2="{Binding ActualWidth, ElementName=ToolbarPanel}"
-                          Stroke="#24000000" StrokeThickness="0.7" StrokeDashArray="1 3" IsHitTestVisible="False">
-                        <Line.Effect>
-                            <DropShadowEffect Color="#33000000" Direction="270" ShadowDepth="1" BlurRadius="3" Opacity="0.18"/>
-                        </Line.Effect>
-                    </Line>
+                    <Border x:Name="TopChromeSeparator" Grid.ColumnSpan="3" VerticalAlignment="Bottom" Margin="0,0,0,-7"
+                            Height="1" Background="{DynamicResource BorderBrush}" Opacity=".7" IsHitTestVisible="False"/>
                 </Grid>
             </Border>
 
-            <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" x:Name="SidePanel" Visibility="Collapsed"
-                    Background="#FFF1F2F4" BorderThickness="0">
+            <Border x:Name="ReaderMasthead" Visibility="Collapsed" Opacity="{Binding Opacity, ElementName=ToolbarPanel}" Grid.Column="0" Grid.Row="0" Background="{Binding Background, ElementName=ToolbarPanel}"
+                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderBrush}" ClipToBounds="True"
+                    MouseLeftButtonDown="ToolbarPanel_OnMouseLeftButtonDown">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="20,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{StaticResource GlyphLogo}" Stretch="Uniform" Width="33" Height="24" Fill="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Yreader" FontFamily="Georgia" FontSize="23" FontWeight="Bold" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </Viewbox>
+            </Border>
+            <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" x:Name="SidePanel" Visibility="Collapsed"
+                    Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                 <Border.Resources>
                     <Style TargetType="ScrollBar" BasedOn="{StaticResource SideScrollBar}"/>
                 </Border.Resources>
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/><RowDefinition Height="48"/></Grid.RowDefinitions>
-                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="5,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="SideTabsRow" Height="54"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition x:Name="SideFooterRow" Height="48"/>
+                    </Grid.RowDefinitions>
+                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Margin="8,0">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Button Style="{StaticResource ReaderIconButton}" HorizontalAlignment="Left" Click="CloseSidePanelButton_OnClick" ToolTip="隐藏侧边栏">
-                                <Viewbox Width="17" Height="17"><Canvas Width="16" Height="16"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeLineJoin="Round" Data="M2,2 L14,2 L14,14 L2,14 Z"/><Rectangle Width="4" Height="12" Canvas.Left="2" Canvas.Top="2" Fill="{DynamicResource TextPrimaryBrush}"/></Canvas></Viewbox>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MaxWidth="62"/>
+                                <ColumnDefinition Width="*" MaxWidth="62"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="ContentsTabButton" Style="{StaticResource SidePanelTabButton}" IsChecked="True"
+                                          Click="SidePanelTabButton_OnClick" Tag="Contents" ToolTip="目录" Content="目录" VerticalAlignment="Bottom"/>
+                            <ToggleButton x:Name="BookmarksTabButton" Grid.Column="1" Style="{StaticResource SidePanelTabButton}"
+                                          Click="SidePanelTabButton_OnClick" Tag="Bookmarks" ToolTip="书签" Content="书签" VerticalAlignment="Bottom"/>
+                            <Button x:Name="SideSearchButton" Grid.Column="3" Style="{StaticResource ReaderIconButton}"
+                                    Click="SidePanelSearchButton_OnClick" ToolTip="搜索正文">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphSearch}" Stroke="{DynamicResource TextPrimaryBrush}" Width="16" Height="16"/>
                             </Button>
-                            <Button Grid.Column="1" Style="{StaticResource ReaderIconButton}" Click="SidePanelSearchButton_OnClick" ToolTip="搜索"><Viewbox Width="17" Height="17"><Canvas Width="17" Height="17"><Ellipse Width="9" Height="9" Canvas.Left="2" Canvas.Top="2" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25"/><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" Data="M9.5,9.5 L15,15"/></Canvas></Viewbox></Button>
-                            <Button Grid.Column="2" Style="{StaticResource ReaderIconButton}" Command="{Binding NavigateCommand}" CommandParameter="Settings" ToolTip="设置"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" Text="&#xE713;"/></Button>
                         </Grid>
                     </Border>
-
                     <Grid Grid.Row="1" x:Name="ContentsPanel">
-                        <ListBox x:Name="ContentsList" Style="{StaticResource ContentsListStyle}" Margin="0,0,4,0"
+                        <ListBox x:Name="ContentsList" Style="{StaticResource ContentsListStyle}" Margin="0,10,0,6" Background="Transparent"
                                  ItemsSource="{Binding CurrentDocument.Chapters}" SelectedItem="{Binding CurrentChapter, Mode=OneWay}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -305,45 +344,66 @@
                             </ListBox.Resources>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource DrawerItemButton}" Margin="0" Padding="12,9"
+                                    <Button Style="{StaticResource DrawerItemButton}" Margin="0" Padding="14,0" Height="45" VerticalContentAlignment="Center"
                                             Command="{Binding DataContext.SelectChapterCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontSize="15" FontFamily="Source Han Serif SC, SimSun, Microsoft YaHei UI" TextTrimming="CharacterEllipsis"/>
                                     </Button>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </Grid>
 
-                    <Grid Grid.Row="1" x:Name="SearchPanel" Visibility="Collapsed" Margin="10,8">
+                    <Grid Grid.Row="1" x:Name="SearchPanel" Visibility="Collapsed" Margin="11,13">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <Border x:Name="SideSearchSurface" Background="#FFFCFCFD" CornerRadius="10" Padding="7,3">
+                        <Border x:Name="SideSearchSurface" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="3,1">
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Button Style="{StaticResource ReaderIconButton}" Width="34" Height="34" Margin="0" Padding="8" Command="{Binding SearchCommand}" ToolTip="搜索"><Viewbox Width="17" Height="17"><Canvas Width="17" Height="17"><Ellipse Width="9" Height="9" Canvas.Left="2" Canvas.Top="2" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.6"/><Path Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" Data="M9.5,9.5 L15,15"/></Canvas></Viewbox></Button>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="33"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Button Grid.Column="2" Width="28" Height="28" Padding="0" Margin="0,0,1,0"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                        ToolTip="清除搜索" Click="ClearSearchButton_OnClick">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ReaderIconButton}">
+                                            <Style.Triggers><DataTrigger Binding="{Binding SearchQuery}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphClose}"
+                                          Width="12" Height="12" Stroke="{DynamicResource TextSecondaryBrush}"/>
+                                </Button>
+                                <Button Style="{StaticResource ReaderIconButton}" Margin="0" Command="{Binding SearchCommand}" ToolTip="搜索">
+                                    <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphSearch}"
+                                          Width="15" Height="15" Stroke="{DynamicResource TextSecondaryBrush}"/>
+                                </Button>
                                 <Grid Grid.Column="1">
                                     <TextBox x:Name="SideSearchInput" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
                                              Background="Transparent" BorderThickness="0" Padding="3,6" MinHeight="34"
-                                             KeyDown="SideSearchInput_OnKeyDown" ToolTip="输入搜索内容">
+                                             KeyDown="SideSearchInput_OnKeyDown" ToolTip="输入关键词，按回车搜索" AutomationProperties.Name="搜索正文">
                                         <TextBox.Template>
                                             <ControlTemplate TargetType="TextBox">
-                                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                                              VerticalAlignment="Center" Background="Transparent"/>
+                                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Background="Transparent"/>
                                             </ControlTemplate>
                                         </TextBox.Template>
                                     </TextBox>
-                                    <TextBlock Text="搜索…" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="6,0,0,0"
+                                    <TextBlock Text="搜索正文" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" FontSize="13" Margin="6,0,0,0"
                                                VerticalAlignment="Center" IsHitTestVisible="False">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers><DataTrigger Binding="{Binding SearchQuery}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                <!-- IME preedit text appears in the editor before SearchQuery is committed. -->
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=SideSearchInput}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
                                 </Grid>
                             </Grid>
                         </Border>
-                        <ListBox Grid.Row="1" Margin="0,8,0,0" ItemsSource="{Binding Source={StaticResource GroupedSearchResults}}"
+                        <TextBlock Grid.Row="1" Text="{Binding SearchHint}" AutomationProperties.LiveSetting="Polite"
+                                   Margin="6,14" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="13" TextWrapping="Wrap" IsHitTestVisible="False"/>
+                        <ListBox Grid.Row="1" Background="Transparent" Margin="0,8,0,0" ItemsSource="{Binding Source={StaticResource GroupedSearchResults}}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.GroupStyle>
                                 <GroupStyle>
@@ -352,16 +412,12 @@
                                             <Setter Property="Template">
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="GroupItem">
-                                                        <Expander IsExpanded="True" Background="Transparent">
-                                                            <Expander.Header>
-                                                                <Grid Margin="4,7,4,4">
-                                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                                    <TextBlock Grid.Column="1" Text="{Binding ItemCount}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0"/>
-                                                                </Grid>
-                                                            </Expander.Header>
-                                                            <ItemsPresenter/>
-                                                        </Expander>
+                                                        <StackPanel>
+                                                            <ToggleButton x:Name="Section" Template="{StaticResource SearchChapterHeader}"
+                                                                          AutomationProperties.Name="{Binding Name}" IsChecked="True"
+                                                                          Cursor="Hand" FocusVisualStyle="{StaticResource KeyboardRing}"/>
+                                                            <ItemsPresenter Visibility="{Binding IsChecked, ElementName=Section, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                        </StackPanel>
                                                     </ControlTemplate>
                                                 </Setter.Value>
                                             </Setter>
@@ -377,11 +433,11 @@
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource DrawerItemButton}" Margin="4,0" Padding="10,8"
-                                            Command="{Binding DataContext.OpenSearchResultCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="7" Padding="10,8">
-                                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
-                                                       Loaded="SearchResultText_OnLoaded"/>
+                                    <Button Style="{StaticResource DrawerItemButton}" Margin="0,0,2,0" Padding="0"
+                                            AutomationProperties.Name="{Binding Context}" Command="{Binding DataContext.OpenSearchResultCommand, ElementName=Root}" CommandParameter="{Binding}">
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="7,7,7,14">
+                                            <views:SearchExcerpt TextWrapping="Wrap" FontSize="13" LineHeight="22" Foreground="{DynamicResource MutedBrush}"
+                                                                 Context="{Binding Context}" Query="{Binding DataContext.SearchQuery, ElementName=Root}"/>
                                         </Border>
                                     </Button>
                                 </DataTemplate>
@@ -389,12 +445,12 @@
                         </ListBox>
                     </Grid>
                     <Grid Grid.Row="1" x:Name="BookmarksPanel" Visibility="Collapsed">
-                        <TextBlock Text="{Binding BookmarkEmptyHint}" TextWrapping="Wrap" Margin="18" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding BookmarkEmptyHint}" TextWrapping="Wrap" Margin="18" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center">
                             <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
                                 <Style.Triggers><DataTrigger Binding="{Binding Bookmarks.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
                             </Style></TextBlock.Style>
                         </TextBlock>
-                        <ListBox ItemsSource="{Binding Bookmarks}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox Margin="0,8" Background="Transparent" ItemsSource="{Binding Bookmarks}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -414,16 +470,14 @@
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Height="{Binding DataContext.Settings.BookmarkPreviewLines, ElementName=Root, Converter={StaticResource BookmarkCardHeightConverter}}"
-                                            Margin="6,4" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                            BorderThickness="1" CornerRadius="7">
+                                    <Border Margin="11,2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,5,0,9">
                                       <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Button Style="{StaticResource DrawerItemButton}" Margin="0" Padding="10,8" VerticalContentAlignment="Top"
                                                 Command="{Binding DataContext.OpenBookmarkCommand, ElementName=Root}" CommandParameter="{Binding}">
                                             <StackPanel>
-                                                <TextBlock Text="{Binding ChapterTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0"
+                                                <TextBlock Text="{Binding ChapterTitle}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"
                                                            Height="{Binding DataContext.Settings.BookmarkPreviewLines, ElementName=Root, Converter={StaticResource BookmarkLineHeightConverter}}">
                                                     <TextBlock.Text>
                                                         <MultiBinding Converter="{StaticResource BookmarkExcerptConverter}">
@@ -432,12 +486,13 @@
                                                         </MultiBinding>
                                                     </TextBlock.Text>
                                                 </TextBlock>
+                                                <TextBlock Text="{Binding Percentage, Converter={StaticResource ProgressConverter}}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button Grid.Column="1" Width="30" Height="30" Padding="7" Margin="6" VerticalAlignment="Center"
-                                                Background="#FFFFEEEE" BorderBrush="#FFF2CACA" Foreground="{StaticResource DangerBrush}"
+                                        <Button Grid.Column="1" Width="30" Height="30" Padding="7" Margin="0,3" VerticalAlignment="Top"
+                                                Style="{StaticResource QuietButton}" Foreground="{DynamicResource DangerBrush}"
                                                 ToolTip="删除书签" Command="{Binding DataContext.DeleteBookmarkCommand, ElementName=Root}" CommandParameter="{Binding}">
-                                            <Viewbox><Canvas Width="16" Height="16"><Path Stroke="{StaticResource DangerBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M2,4.5 L14,4.5 M5.5,4.5 L5.5,2.5 L10.5,2.5 L10.5,4.5 M4,6.5 L4.8,14 L11.2,14 L12,6.5 M6.5,7.5 L6.8,12 M9.5,7.5 L9.2,12"/></Canvas></Viewbox>
+                                            <Viewbox><Canvas Width="16" Height="16"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M2,4.5 L14,4.5 M5.5,4.5 L5.5,2.5 L10.5,2.5 L10.5,4.5 M4,6.5 L4.8,14 L11.2,14 L12,6.5 M6.5,7.5 L6.8,12 M9.5,7.5 L9.2,12"/></Canvas></Viewbox>
                                         </Button>
                                       </Grid>
                                     </Border>
@@ -446,20 +501,22 @@
                         </ListBox>
                     </Grid>
 
-                    <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-                        <UniformGrid Columns="2" Margin="8,4">
-                            <ToggleButton x:Name="ContentsTabButton" Style="{StaticResource SidePanelTabButton}" IsChecked="True"
-                                          HorizontalAlignment="Center" Click="SidePanelTabButton_OnClick" Tag="Contents" ToolTip="目录"><Viewbox Width="18" Height="18"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" Data="M2,4 L3,4 M6,4 L15,4 M2,8 L3,8 M6,8 L15,8 M2,12 L3,12 M6,12 L15,12"/></Viewbox></ToggleButton>
-                            <ToggleButton x:Name="BookmarksTabButton" Style="{StaticResource SidePanelTabButton}"
-                                          HorizontalAlignment="Center" Click="SidePanelTabButton_OnClick" Tag="Bookmarks" ToolTip="书签"><Viewbox Width="18" Height="18"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeLineJoin="Round" Data="M4,2 L12,2 L12,15 L8,11.5 L4,15 Z"/></Viewbox></ToggleButton>
-                        </UniformGrid>
+                    <Border Grid.Row="2" x:Name="SideFooter" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                        <Grid Margin="12,0">
+                            <Button HorizontalAlignment="Left" Style="{StaticResource ReaderIconButton}" Click="CloseSidePanelButton_OnClick" ToolTip="隐藏侧边栏">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphSidebar}" Stroke="{DynamicResource TextPrimaryBrush}" Width="16" Height="16"/>
+                            </Button>
+                            <Button HorizontalAlignment="Right" Style="{StaticResource ReaderIconButton}" Command="{Binding NavigateCommand}" CommandParameter="Settings" ToolTip="设置">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphSettings}" Stroke="{DynamicResource TextPrimaryBrush}" Width="16" Height="16"/>
+                            </Button>
+                        </Grid>
                     </Border>
                 </Grid>
             </Border>
-            <GridSplitter x:Name="SidePanelSplitter" Grid.RowSpan="3" Grid.Column="1" Visibility="Collapsed"
+            <GridSplitter x:Name="SidePanelSplitter" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Visibility="Collapsed"
                           Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" Panel.ZIndex="10"
                           ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
-                          Cursor="SizeWE" ShowsPreview="False" DragDelta="SidePanelSplitter_OnDragDelta">
+                          Cursor="SizeWE" ShowsPreview="False" DragStarted="SidePanelSplitter_OnDragStarted" DragDelta="SidePanelSplitter_OnDragDelta">
                 <GridSplitter.Style>
                     <Style TargetType="GridSplitter">
                         <Setter Property="Background" Value="Transparent"/>
@@ -469,21 +526,21 @@
             </GridSplitter>
             <Border x:Name="ReaderFooterPanel" Grid.Row="2" Grid.Column="2" Height="48"
                     Visibility="Hidden" Opacity="0" Panel.ZIndex="20" Background="#FFFCFCFD"
-                    BorderThickness="0" Padding="8,7">
+                    BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" Padding="8,7">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource ReaderIconButton}" Command="{Binding PreviousChapterCommand}" ToolTip="上一章"><Viewbox Width="17" Height="17"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M13,3 L7,8 L13,13 M8,3 L2,8 L8,13"/></Viewbox></Button>
+                        <Button x:Name="PreviousChapterButton" Style="{StaticResource ReaderIconButton}" Command="{Binding PreviousChapterCommand}" ToolTip="上一章"><Viewbox Width="17" Height="17"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M13,3 L7,8 L13,13 M8,3 L2,8 L8,13"/></Viewbox></Button>
                         <Button Style="{StaticResource ReaderIconButton}" Click="PreviousPageButton_OnClick" ToolTip="上一页"><Viewbox Width="17" Height="17"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M11,2 L5,8 L11,14"/></Viewbox></Button>
-                        <Button Style="{StaticResource ReaderIconButton}" Command="{Binding UndoNavigationCommand}" IsEnabled="{Binding CanUndoNavigation}" ToolTip="撤回跳转"><Viewbox Width="18" Height="18"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M7,4 L3,7 L7,10 M3,7 L10,7 C13,7 15,9 15,12 C15,15 13,16 10,16"/></Viewbox></Button>
-                        <Button Style="{StaticResource ReaderIconButton}" Command="{Binding RedoNavigationCommand}" IsEnabled="{Binding CanRedoNavigation}" ToolTip="重做跳转"><Viewbox Width="18" Height="18"><Path Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M11,4 L15,7 L11,10 M15,7 L8,7 C5,7 3,9 3,12 C3,15 5,16 8,16"/></Viewbox></Button>
+                        <Button x:Name="UndoNavigationButton" Style="{StaticResource ReaderIconButton}" Command="{Binding UndoNavigationCommand}" IsEnabled="{Binding CanUndoNavigation}" ToolTip="撤回跳转"><Viewbox Width="18" Height="18"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M7,4 L3,7 L7,10 M3,7 L10,7 C13,7 15,9 15,12 C15,15 13,16 10,16"/></Viewbox></Button>
+                        <Button x:Name="RedoNavigationButton" Style="{StaticResource ReaderIconButton}" Command="{Binding RedoNavigationCommand}" IsEnabled="{Binding CanRedoNavigation}" ToolTip="重做跳转"><Viewbox Width="18" Height="18"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M11,4 L15,7 L11,10 M15,7 L8,7 C5,7 3,9 3,12 C3,15 5,16 8,16"/></Viewbox></Button>
                     </StackPanel>
-                    <Grid x:Name="ReaderProgressPanel" Grid.Column="1" Width="176" Margin="12,0" VerticalAlignment="Center" HorizontalAlignment="Center">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding CurrentLocator.Percentage, Converter={StaticResource ProgressConverter}}"
-                                   FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
-                                   HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                        <Slider x:Name="ReaderProgressSlider" Grid.Column="1" Minimum="0" Maximum="1"
+                    <Grid x:Name="ReaderProgressPanel" Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Text="{Binding CurrentLocator.Percentage, Converter={StaticResource ProgressConverter}}"
+                                   FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"
+                                   HorizontalAlignment="Right" Margin="0,0,4,0"/>
+                        <Slider x:Name="ReaderProgressSlider" Grid.Column="0" Minimum="0" Maximum="1"
                                 Value="{Binding CurrentLocator.Percentage, Mode=OneWay}" IsMoveToPointEnabled="True"
                                 PreviewMouseLeftButtonUp="ReaderProgressSlider_OnPreviewMouseLeftButtonUp"
                                 PreviewKeyUp="ReaderProgressSlider_OnPreviewKeyUp" ToolTip="阅读进度"/>
@@ -491,16 +548,122 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <Button x:Name="AutoReadButton" Style="{StaticResource ReaderIconButton}" Click="AutoReadButton_OnClick" ToolTip="自动阅读"><Viewbox Width="17" Height="17"><Path x:Name="AutoReadIcon" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeLineJoin="Round" Data="M4,2 L13,8 L4,14 Z"/></Viewbox></Button>
                         <Button Style="{StaticResource ReaderIconButton}" Click="NextPageButton_OnClick" ToolTip="下一页"><Viewbox Width="17" Height="17"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M5,2 L11,8 L5,14"/></Viewbox></Button>
-                        <Button Style="{StaticResource ReaderIconButton}" Command="{Binding NextChapterCommand}" ToolTip="下一章"><Viewbox Width="17" Height="17"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M3,3 L9,8 L3,13 M8,3 L14,8 L8,13"/></Viewbox></Button>
+                        <Button x:Name="NextChapterButton" Style="{StaticResource ReaderIconButton}" Command="{Binding NextChapterCommand}" ToolTip="下一章"><Viewbox Width="17" Height="17"><Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeLineJoin="Round" Data="M3,3 L9,8 L3,13 M8,3 L14,8 L8,13"/></Viewbox></Button>
                     </StackPanel>
                 </Grid>
             </Border>
-            <Border Grid.Row="1" Grid.Column="2" x:Name="ReaderBackground" Background="#FFFCFCFD" ClipToBounds="True">
-                <FlowDocumentReader x:Name="Reader" Template="{StaticResource ContentOnlyReaderTemplate}"
-                                    ViewingMode="Scroll" IsFindEnabled="False" FocusVisualStyle="{x:Null}"
-                                    Focusable="False" IsTabStop="False" KeyboardNavigation.TabNavigation="None"
-                                    ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
-                                    Margin="0" Zoom="100" MinZoom="70" MaxZoom="220"/>
+            <Border Grid.Column="2" x:Name="ReaderBackground" Background="#FFFCFCFD" ClipToBounds="True">
+                <!-- In full screen both bars float above the same page, even during their fade animation. -->
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Grid.Row" Value="1"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFullScreen}" Value="True">
+                                <Setter Property="Grid.Row" Value="0"/>
+                                <Setter Property="Grid.RowSpan" Value="3"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Image x:Name="ChapterArt" IsHitTestVisible="False" Visibility="Collapsed" Stretch="Fill" VerticalAlignment="Top"
+                           RenderOptions.BitmapScalingMode="HighQuality">
+                        <Image.RenderTransform><TranslateTransform x:Name="ChapterArtOffset"/></Image.RenderTransform>
+                        <Image.Style>
+                            <Style TargetType="Image">
+                                <Setter Property="Source" Value="{StaticResource StationDay}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
+                                        <Setter Property="Source" Value="{StaticResource StationNight}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Image.Style>
+                    </Image>
+                    <FlowDocumentReader x:Name="Reader" Template="{StaticResource ContentOnlyReaderTemplate}"
+                                        ViewingMode="Scroll" IsFindEnabled="False" FocusVisualStyle="{x:Null}"
+                                        Focusable="False" IsTabStop="False" KeyboardNavigation.TabNavigation="None"
+                                        ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                                        Margin="0" Zoom="100" MinZoom="70" MaxZoom="220"/>
+                </Grid>
             </Border>
+            <Popup x:Name="TypePopup" Placement="Bottom" PlacementTarget="{Binding ElementName=TypeButton}"
+                   HorizontalOffset="-185" VerticalOffset="3" AllowsTransparency="True" StaysOpen="False"
+                   Closed="TypePopup_OnClosed" PopupAnimation="Fade">
+                <Border CornerRadius="10" Margin="13" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" Padding="18,12" Width="334">
+                    <Border.Effect><DropShadowEffect BlurRadius="16" Opacity=".16" ShadowDepth="3" Color="#172B42"/></Border.Effect>
+                    <ScrollViewer x:Name="TypeScroll" MaxHeight="440" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid TextElement.FontFamily="Microsoft YaHei UI">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="65"/><ColumnDefinition Width="*"/><ColumnDefinition Width="45"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="46"/><RowDefinition Height="50"/>
+                                <RowDefinition Height="38"/><RowDefinition Height="38"/>
+                                <RowDefinition Height="38"/><RowDefinition Height="38"/>
+                                <RowDefinition Height="38"/>
+                                <RowDefinition Height="44"/><RowDefinition Height="14"/>
+                                <RowDefinition Height="37"/><RowDefinition Height="37"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.ColumnSpan="2" Text="阅读排版" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center"/>
+                            <Button Grid.Column="2" Style="{StaticResource ReaderIconButton}" HorizontalAlignment="Right" Click="CloseTypeButton_OnClick" ToolTip="关闭排版">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphClose}" Stroke="{DynamicResource TextPrimaryBrush}" Width="13" Height="13"/>
+                            </Button>
+                            <TextBlock Grid.Row="1" Text="字体" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                            <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" x:Name="QuickFont"
+                                      DisplayMemberPath="Name" TextSearch.TextPath="Name" Height="36" AutomationProperties.Name="字体"
+                                      SelectionChanged="QuickFont_OnChanged"/>
+                            <TextBlock Grid.Row="2" Text="字号" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                            <Slider Grid.Row="2" Grid.Column="1" Minimum="6" Maximum="96" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                    x:Name="QuickFontSize" AutomationProperties.Name="字号" ValueChanged="QuickValue_OnChanged"
+                                    Value="{Binding Settings.Appearance.FontSize, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Value, ElementName=QuickFontSize, StringFormat={}{0:0.##}}"/>
+                            <TextBlock Grid.Row="3" Text="字距" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                            <Slider Grid.Row="3" Grid.Column="1" Minimum="-2" Maximum="12" TickFrequency="0.1" SmallChange="0.1" LargeChange="0.5"
+                                    IsSnapToTickEnabled="True" x:Name="QuickCharacterSpacing" AutomationProperties.Name="额外字距"
+                                    ToolTip="负值收紧，0 恢复默认字距" ValueChanged="QuickValue_OnChanged"
+                                    Value="{Binding Settings.Appearance.CharacterSpacing, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Value, ElementName=QuickCharacterSpacing, StringFormat={}{0:0.##}}"/>
+                            <TextBlock Grid.Row="4" Text="行高" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                            <Slider Grid.Row="4" Grid.Column="1" Minimum="0.5" Maximum="3" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                    x:Name="QuickLineHeight" AutomationProperties.Name="行高" ValueChanged="QuickValue_OnChanged"
+                                    Value="{Binding Settings.Appearance.LineHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Value, ElementName=QuickLineHeight, StringFormat={}{0:0.##}}"/>
+                            <TextBlock Grid.Row="5" Text="粗细" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                            <Slider Grid.Row="5" Grid.Column="1" Minimum="100" Maximum="900" TickFrequency="100" IsSnapToTickEnabled="True"
+                                    x:Name="QuickFontWeight" AutomationProperties.Name="粗细" ValueChanged="QuickValue_OnChanged"
+                                    Value="{Binding Settings.Appearance.FontWeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Grid.Row="5" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Value, ElementName=QuickFontWeight, StringFormat={}{0:0.##}}"/>
+                            <TextBlock Grid.Row="6" Text="段距" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                            <Slider Grid.Row="6" Grid.Column="1" Minimum="0" Maximum="48" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    x:Name="QuickParagraphSpacing" AutomationProperties.Name="段距" ValueChanged="QuickValue_OnChanged"
+                                    Value="{Binding Settings.Appearance.ParagraphSpacing, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBlock Grid.Row="6" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding Value, ElementName=QuickParagraphSpacing, StringFormat={}{0:0.##}}"/>
+                            <CheckBox Grid.Row="7" Grid.ColumnSpan="3" Content="显示章首插画" VerticalAlignment="Center"
+                                      ToolTip="在宽屏滚动阅读的章节开头显示" Click="ChapterArtButton_OnClick"
+                                      IsChecked="{Binding Settings.Appearance.ShowChapterArt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Border Grid.Row="8" Grid.ColumnSpan="3" Height="1" Background="{DynamicResource BorderBrush}"/>
+                            <Button Grid.Row="9" Grid.ColumnSpan="3" Style="{StaticResource QuietButton}" HorizontalContentAlignment="Left" Click="MatchTypeButton_OnClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphScan}" Stroke="{DynamicResource TextPrimaryBrush}" Width="15" Height="15"/>
+                                    <TextBlock Text="从截图匹配排版" Margin="12,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Row="10" Grid.ColumnSpan="3" Style="{StaticResource QuietButton}" HorizontalContentAlignment="Left" Click="AllSettingsButton_OnClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource LineIcon}" Data="{StaticResource GlyphSettings}" Stroke="{DynamicResource TextPrimaryBrush}" Width="15" Height="15"/>
+                                    <TextBlock Text="全部设置" Margin="12,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
+            </Popup>
     </Grid>
 </UserControl>

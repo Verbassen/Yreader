@@ -51,6 +51,111 @@ public partial class ReaderView : System.Windows.Controls.UserControl
     private DispatcherOperation? _fontPrefetchOperation;
     private int _chapterIndex = -1;
 
+    private readonly DispatcherTimer _typeTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    private bool _loadingChoices;
+    private bool _singleLine;
+    private IDisposable? _splitterPosition;
+    private double _illustrationHeight;
+    private bool WideLayout => ActualWidth >= 900 && ActualHeight >= 510
+        && DataContext is not WorkspaceViewModel { IsFullScreen: true };
+    private bool HoldChrome => WideLayout || TypePopup.IsOpen || _moreMenu?.IsOpen == true;
+
+    private async void TypeButton_OnClick(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not WorkspaceViewModel workspace || _transparentTextMode) return;
+        TypeScroll.MaxHeight = Math.Clamp(ActualHeight - 110, 180, 440);
+        TypePopup.PlacementTarget = TypeButton.IsVisible ? TypeButton : ReaderMoreButton;
+        _chromeHideTimer.Stop();
+        TypePopup.IsOpen = true;
+        try
+        {
+            var fonts = await ReaderFontCatalog.Current.GetChoicesAsync();
+            if (!TypePopup.IsOpen || !ReferenceEquals(workspace, DataContext)) return;
+            _loadingChoices = true;
+            var choices = fonts.Where(f => f.Available).ToList();
+            var appearance = workspace.Settings.Appearance;
+            var selected = choices.FirstOrDefault(f => f.AssetId == appearance.FontAssetId
+                && ReaderFontCatalog.MatchesName(f.Family, appearance.FontFamily));
+            selected ??= new(appearance.FontFamily, appearance.FontFamily, appearance.FontFamily, true, appearance.FontAssetId);
+            if (!choices.Contains(selected)) choices.Insert(0, selected);
+            QuickFont.ItemsSource = choices;
+            QuickFont.SelectedItem = selected;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            workspace.ReportSettingsProblem("无法读取字体目录：" + ex.Message);
+        }
+        finally { _loadingChoices = false; }
+    }
+
+    private void CloseTypeButton_OnClick(object sender, RoutedEventArgs args) => TypePopup.IsOpen = false;
+
+    private void TypePopup_OnClosed(object? sender, EventArgs args)
+    {
+        if (_typeTimer.IsEnabled) ApplyTypography();
+        if (!HoldChrome) _chromeHideTimer.Start();
+    }
+
+    private async void MatchTypeButton_OnClick(object sender, RoutedEventArgs args)
+    {
+        TypePopup.IsOpen = false;
+        if (Window.GetWindow(this) is MainWindow host) await host.RequestFontMatchRegionAsync();
+    }
+
+    private void AllSettingsButton_OnClick(object sender, RoutedEventArgs args)
+    {
+        TypePopup.IsOpen = false;
+        if (DataContext is WorkspaceViewModel workspace) workspace.NavigateCommand.Execute("Settings");
+    }
+
+    private void QuickFont_OnChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (_loadingChoices || !TypePopup.IsOpen || DataContext is not WorkspaceViewModel workspace ||
+            QuickFont.SelectedItem is not ReaderFont font) return;
+        workspace.Settings.Appearance.FontFamily = font.Family;
+        workspace.Settings.Appearance.FontAssetId = font.AssetId;
+        QueueTypography();
+    }
+
+    private void QuickValue_OnChanged(object sender, RoutedPropertyChangedEventArgs<double> args) => QueueTypography();
+
+    private void ChapterArtButton_OnClick(object sender, RoutedEventArgs args) => QueueTypography();
+
+    private void QueueTypography()
+    {
+        if (TypePopup?.IsOpen != true) return;
+        _typeTimer.Stop();
+        _typeTimer.Start();
+    }
+
+    private async void ApplyTypography()
+    {
+        _typeTimer.Stop();
+        if (DataContext is WorkspaceViewModel workspace) await workspace.ApplySettingsImmediatelyAsync();
+    }
+
+    // The art occupies page padding, never a Run or an extra document block. Offset conversion,
+    // selection, bookmarks and search therefore share the original chapter's paragraph indices.
+    private void UpdateReadingInsets(FlowDocument document, ReaderAppearanceSettings appearance, BookChapter chapter)
+    {
+        var width = ReaderBackground.ActualWidth;
+        var height = ReaderBackground.ActualHeight;
+        var illustrated = !_transparentTextMode && appearance.ShowChapterArt
+            && appearance.ViewMode == ReaderViewMode.Scroll && width >= 570 && height >= 405
+            && appearance.BackgroundOpacity >= .99 && appearance.Theme != "Sepia"
+            && chapter.Blocks.FirstOrDefault()?.Kind is StyledBlockKind.Heading1 or StyledBlockKind.Heading2 or StyledBlockKind.Heading3;
+        _illustrationHeight = illustrated ? Math.Round(Math.Min(228, Math.Min(width * .23, height * .34))) : 0;
+        ChapterArt.Height = _illustrationHeight;
+        ChapterArt.Width = illustrated ? Math.Min(width, _illustrationHeight * 4.35) : 0;
+        ChapterArt.Visibility = illustrated ? Visibility.Visible : Visibility.Collapsed;
+        ChapterArtOffset.Y = -(_scrollViewer?.VerticalOffset ?? 0);
+        var inset = width < 390 ? 18 : width < 700 ? 36 : Math.Max(56, (width - 890) / 2);
+        if (appearance.ViewMode == ReaderViewMode.Page) inset = 36;
+        document.PagePadding = _transparentTextMode
+            ? (_singleLine ? new Thickness(12, 0, 12, 0) : new Thickness(12, 8, 12, 8))
+            : new Thickness(inset, illustrated ? _illustrationHeight + 6 : 28, inset, 36);
+    }
+
     public bool IsAutoReading => _autoReading;
 
     public string GetVisibleFontSample()
@@ -86,6 +191,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
     public ReaderView()
     {
         InitializeComponent();
+        _typeTimer.Tick += (_, _) => ApplyTypography();
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
         Unloaded += (_, _) =>
@@ -95,14 +201,31 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         };
         SizeChanged += (_, _) =>
         {
+            // Leave room for the page controls when the window narrows, without
+            // overwriting the splitter width chosen for a larger window.
+            SideColumn.MaxWidth = Math.Clamp(ActualWidth - 280, 140, 480);
+            // A short window still needs a usable directory thumb between the two toolbars.
+            var compactRail = ActualHeight < 204;
+            SideTabsRow.Height = new GridLength(compactRail ? 38 : 54);
+            SideFooterRow.Height = new GridLength(compactRail ? 0 : 48);
+            SideFooter.Visibility = compactRail ? Visibility.Collapsed : Visibility.Visible;
             UpdateColumnLayout();
             UpdateResponsiveControls();
             ScheduleContentsCentering();
         };
-        ReaderBackground.SizeChanged += (_, _) => UpdateResponsiveControls();
+        ReaderBackground.SizeChanged += (_, _) =>
+        {
+            UpdateResponsiveControls();
+            if (Reader.Document is { } document && _displayedChapter is { } chapter && DataContext is WorkspaceViewModel workspace)
+            {
+                UpdateReadingInsets(document, workspace.Settings.Appearance, chapter);
+                UpdateColumnLayout();
+            }
+        };
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _saveTimer.Tick += SaveTimerOnTick;
-        Reader.PreviewMouseWheel += ReaderOnPreviewMouseWheel;
+        // In one-line mode the active text strip is much shorter than the input surface.
+        ReaderBackground.PreviewMouseWheel += ReaderOnPreviewMouseWheel;
         DependencyPropertyDescriptor.FromProperty(FlowDocumentReader.PageNumberProperty, typeof(FlowDocumentReader))
             .AddValueChanged(Reader, (_, _) =>
             {
@@ -115,7 +238,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         _chromeHideTimer.Tick += (_, _) =>
         {
             _chromeHideTimer.Stop();
-            if (_moreMenu?.IsOpen == true) return;
+            if (HoldChrome) return;
             SetReaderChromeVisible(false);
         };
         ToolbarPanel.RenderTransform = new TranslateTransform(0, -5);
@@ -131,8 +254,17 @@ public partial class ReaderView : System.Windows.Controls.UserControl
     private void UpdateResponsiveControls()
     {
         var width = ReaderBackground.ActualWidth;
-        ExtendedReaderControls.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
-        ReaderProgressPanel.Visibility = width < 350 ? Visibility.Collapsed : Visibility.Visible;
+        if (_readingMode && WideLayout && !_transparentTextMode && !_readerChromeVisible)
+            SetReaderChromeVisible(true, animate: false);
+        ExtendedReaderControls.Visibility = width < 510 ? Visibility.Collapsed : Visibility.Visible;
+        MatchTypeButton.Visibility = width < 640 ? Visibility.Collapsed : Visibility.Visible;
+        LibraryLabel.Visibility = width < 380 ? Visibility.Collapsed : Visibility.Visible;
+        WindowSeparator.Visibility = width < 500 ? Visibility.Collapsed : Visibility.Visible;
+        ReaderProgressPanel.Visibility = width < 360 ? Visibility.Collapsed : Visibility.Visible;
+        UndoNavigationButton.Visibility = RedoNavigationButton.Visibility =
+            width < 260 || WideLayout ? Visibility.Collapsed : Visibility.Visible;
+        PreviousChapterButton.Visibility = NextChapterButton.Visibility =
+            width < 190 ? Visibility.Collapsed : Visibility.Visible;
         ReaderWindowControls.Visibility = width < 280 ? Visibility.Collapsed : Visibility.Visible;
         ReaderBookmarkButton.Visibility = width < 380 ? Visibility.Collapsed : Visibility.Visible;
         ReaderLibraryButton.Visibility = width < 220 ? Visibility.Collapsed : Visibility.Visible;
@@ -140,13 +272,14 @@ public partial class ReaderView : System.Windows.Controls.UserControl
 
         ReaderToolbarLeftControls.Measure(new Size(double.PositiveInfinity, 32));
         ReaderToolbarRightControls.Measure(new Size(double.PositiveInfinity, 32));
-        var sideWidth = Math.Max(ReaderToolbarLeftControls.DesiredSize.Width, ReaderToolbarRightControls.DesiredSize.Width) + 4;
+        var sideWidth = Math.Ceiling(Math.Max(ReaderToolbarLeftControls.DesiredSize.Width, ReaderToolbarRightControls.DesiredSize.Width))
+            + (width < 360 ? 0 : 4);
         // Equal guards center the title over the entire reading surface, not the unequal space between icons.
         ReaderToolbarLeftColumn.Width = new GridLength(sideWidth);
         ReaderToolbarRightColumn.Width = new GridLength(sideWidth);
         var titleWidth = Math.Max(0, width - ToolbarPanel.Padding.Left - ToolbarPanel.Padding.Right - 2 * sideWidth);
         ReaderChapterTitle.MaxWidth = Math.Min(250, titleWidth);
-        ReaderChapterTitle.Visibility = titleWidth < 24 ? Visibility.Collapsed : Visibility.Visible;
+        ReaderChapterTitle.Visibility = titleWidth < 16 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public bool SidePanelVisible => SidePanel.Visibility == Visibility.Visible;
@@ -171,10 +304,25 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         ReaderMaximizeTitleBar.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    public void SetReadingMode(bool enabled)
+    internal double SidePanelWidth => SidePanelVisible && SideColumn.ActualWidth > 0
+        ? SideColumn.ActualWidth : _sidePanelWidth;
+    internal bool ShowingBookmarks => _activePanel == "Bookmarks";
+
+    internal int? CaptureExitOffset()
+    {
+        _saveTimer.Stop();
+        if (Reader.Document is not { } document || _displayedChapter is not { } chapter) return null;
+        if (_pendingPosition is { Anchor: { } anchor } pending && ReferenceEquals(pending.Document, document))
+            return ReaderTextPosition.ToOffset(document, chapter, anchor);
+        // Never overwrite a valid database locator with an unmeasured, empty viewport.
+        return Reader.IsArrangeValid && Reader.ActualHeight > 0 && Reader.ActualWidth > 0
+            ? CurrentCharacterOffset : null;
+    }
+
+    public void SetReadingMode(bool enabled, ReadingSessionState? restored = null)
     {
         _readingMode = enabled;
-        if (!enabled) PauseAutoReading();
+        if (!enabled) { TypePopup.IsOpen = false; PauseAutoReading(); }
         if (enabled)
         {
             ScheduleInteractionPreparation();
@@ -183,10 +331,24 @@ public partial class ReaderView : System.Windows.Controls.UserControl
             {
                 SetChromeLayoutReserved(true);
             }
-            SetReaderChromeVisible(false, animate: false);
-            if (!SidePanelVisible)
+            SetReaderChromeVisible(WideLayout, animate: false);
+            if (restored is not null)
             {
-                Dispatcher.BeginInvoke(() => SetSidePanelVisible(true), DispatcherPriority.Loaded);
+                _sidePanelWidth = Math.Clamp(restored.SidePanelWidth, 140, 480);
+                if (restored.BookmarksVisible) ToggleAuxiliaryPanel("Bookmarks");
+                SetSidePanelVisible(restored.SidePanelVisible);
+            }
+            else if (!SidePanelVisible)
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    // In a very small window, make the full text width available on entry.
+                    if (_readingMode && !_transparentTextMode && ActualWidth >= 480 && DataContext is not WorkspaceViewModel { IsFullScreen: true })
+                    {
+                        if (WideLayout && _sidePanelWidth == 220) _sidePanelWidth = 252;
+                        SetSidePanelVisible(true);
+                    }
+                }, DispatcherPriority.Loaded);
             }
         }
     }
@@ -223,11 +385,15 @@ public partial class ReaderView : System.Windows.Controls.UserControl
             return;
         }
 
-        if (!visible && SideColumn.ActualWidth > 0)
+        // Reflow changes line breaks, and a raw pixel offset no longer represents the same text.
+        using var position = _preservingPosition == 0 && _pendingPosition is null && Reader.IsArrangeValid
+            && _displayedChapter is not null ? PreservePosition() : null;
+        if (!visible && SideColumn.ActualWidth > 0 && SideColumn.ActualWidth < SideColumn.MaxWidth)
         {
             _sidePanelWidth = Math.Clamp(SideColumn.ActualWidth, 140, 480);
         }
 
+        ReaderMasthead.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         SidePanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         SidePanelSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         SideColumn.Width = visible ? new GridLength(_sidePanelWidth) : new GridLength(0);
@@ -238,9 +404,21 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         Dispatcher.BeginInvoke(UpdateColumnLayout, DispatcherPriority.Loaded);
     }
 
+    private void SidePanelSplitter_OnDragStarted(object sender, DragStartedEventArgs args)
+    {
+        _sidePanelWidth = SideColumn.ActualWidth;
+        _splitterPosition ??= PreservePosition();
+    }
+
+    private void SidePanelSplitter_OnDragCompleted(object sender, DragCompletedEventArgs args)
+    {
+        _splitterPosition?.Dispose();
+        _splitterPosition = null;
+    }
+
     private void SidePanelSplitter_OnDragDelta(object sender, DragDeltaEventArgs args)
     {
-        _sidePanelWidth = Math.Clamp(_sidePanelWidth + args.HorizontalChange, 140, 480);
+        _sidePanelWidth = Math.Clamp(_sidePanelWidth + args.HorizontalChange, 140, SideColumn.MaxWidth);
         SideColumn.Width = new GridLength(_sidePanelWidth);
     }
 
@@ -248,7 +426,12 @@ public partial class ReaderView : System.Windows.Controls.UserControl
     {
         if (SidePanelVisible && string.Equals(_activePanel, panel, StringComparison.OrdinalIgnoreCase))
         {
-            SetSidePanelVisible(false);
+            if (panel == "Search")
+            {
+                SubmitSearch();
+                SideSearchInput.Focus();
+            }
+            else SetSidePanelVisible(false);
             return;
         }
 
@@ -258,6 +441,8 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         BookmarksPanel.Visibility = panel == "Bookmarks" ? Visibility.Visible : Visibility.Collapsed;
         ContentsTabButton.IsChecked = panel == "Contents";
         BookmarksTabButton.IsChecked = panel == "Bookmarks";
+        if (panel == "Search") SideSearchButton.SetResourceReference(BackgroundProperty, "TintBrush");
+        else SideSearchButton.ClearValue(BackgroundProperty);
         SetSidePanelVisible(true);
         if (panel == "Contents") ScheduleContentsCentering();
         if (panel == "Search")
@@ -304,6 +489,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
     {
         _scrollViewer = FindVisualChild<ScrollViewer>(Reader);
         ConfigureReaderScrollViewer();
+        if (_illustrationHeight > 0) ChapterArtOffset.Y = -(_scrollViewer?.VerticalOffset ?? 0);
         if (ReferenceEquals(_scrollViewer, _observedScrollViewer)) return;
         if (_observedScrollViewer is not null) _observedScrollViewer.ScrollChanged -= ReaderScrollChanged;
         _observedScrollViewer = _scrollViewer;
@@ -312,6 +498,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
 
     private void ReaderScrollChanged(object sender, ScrollChangedEventArgs args)
     {
+        if (_illustrationHeight > 0) ChapterArtOffset.Y = -args.VerticalOffset;
         if (args.VerticalChange != 0 && _pendingPosition is null && _preservingPosition == 0)
             _restoredPosition = null;
         if (args.VerticalChange != 0) RestartProgressSave();
@@ -382,7 +569,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         if (start is null || startRect.IsEmpty) return new(document, null, 0, ratio);
 
         // Subtract the first character's Y so scroll transforms cancel out.
-        var targetY = _scrollViewer.VerticalOffset;
+        var targetY = Math.Max(0, _scrollViewer.VerticalOffset - _illustrationHeight);
         var low = 0;
         var high = document.ContentStart.GetOffsetToPosition(document.ContentEnd);
         TextPointer? anchor = start;
@@ -429,6 +616,8 @@ public partial class ReaderView : System.Windows.Controls.UserControl
                 var offset = !startRect.IsEmpty && !anchorRect.IsEmpty
                     ? anchorRect.Y - startRect.Y + position.LineOffset
                     : _scrollViewer.ScrollableHeight * position.Ratio;
+                if (offset > 0 && !startRect.IsEmpty && !anchorRect.IsEmpty) offset += _illustrationHeight;
+                if (_singleLine) offset = Math.Round(offset / Reader.Height) * Reader.Height;
                 _scrollViewer.ScrollToVerticalOffset(Math.Clamp(offset, 0, _scrollViewer.ScrollableHeight));
             }
             // ScrollToVerticalOffset is processed on the next layout pass.
@@ -450,6 +639,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
 
     public void SetTransparentTextMode(bool enabled)
     {
+        TypePopup.IsOpen = false;
         _transparentTextMode = enabled;
         SetChromeLayoutReserved(!enabled);
         if (enabled)
@@ -460,7 +650,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         Reader.Margin = new Thickness(0);
         ObserveScrollViewer();
         RefreshAppearance();
-        if (!enabled) ScheduleInteractionPreparation();
+        if (!enabled) { SetReaderChromeVisible(WideLayout, animate: false); ScheduleInteractionPreparation(); }
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs args)
@@ -541,6 +731,9 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         var chapter = viewModel.CurrentChapter;
         if (chapter is null)
         {
+            ChapterArt.Visibility = Visibility.Collapsed;
+            _illustrationHeight = 0;
+            CharacterSpacingLayout.Configure(Reader, Brushes.Black, 18, 0);
             _displayedChapter = null;
             _pendingPosition = null;
             _restoredPosition = null;
@@ -550,7 +743,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         }
 
         var appearance = viewModel.Settings.Appearance;
-        var appearanceKey = $"{appearance.FontFamily}|{appearance.FontAssetId}|{appearance.FontSize}|{appearance.FontWeight}|{appearance.TransparentHeadingSameSizeAsBody}|{appearance.Foreground}|{appearance.Background}|{appearance.TextOpacity}|{appearance.BackgroundOpacity}|{appearance.LineHeight}|{appearance.ParagraphSpacing}|{appearance.FirstLineIndent}|{appearance.ViewMode}|{_transparentTextMode}|{appearance.WordWrap}|{appearance.PreventPunctuationWrap}|{appearance.SingleLine}|{appearance.CompressBlankLines}|{appearance.Theme}|{appearance.DarkTheme}";
+        var appearanceKey = $"{appearance.FontFamily}|{appearance.FontAssetId}|{appearance.FontSize}|{appearance.FontWeight}|{appearance.TransparentHeadingSameSizeAsBody}|{appearance.Foreground}|{appearance.Background}|{appearance.TextOpacity}|{appearance.BackgroundOpacity}|{appearance.LineHeight}|{appearance.CharacterSpacing}|{appearance.ParagraphSpacing}|{appearance.FirstLineIndent}|{appearance.ViewMode}|{_transparentTextMode}|{appearance.WordWrap}|{appearance.PreventPunctuationWrap}|{appearance.SingleLine}|{appearance.CompressBlankLines}|{appearance.Theme}|{appearance.DarkTheme}|{appearance.ShowChapterArt}";
         if (ReferenceEquals(chapter, _displayedChapter) && _lastAppearanceKey == appearanceKey) return;
         _lastAppearanceKey = appearanceKey;
         ReadingModeIcon.Data = (Geometry)FindResource(appearance.ViewMode == ReaderViewMode.Page
@@ -585,10 +778,16 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         document.FontSize = appearance.FontSize;
         document.FontWeight = FontWeight.FromOpenTypeWeight(appearance.FontWeight);
         document.Foreground = foreground;
+        var spacing = appearance.CharacterSpacing;
+        var cellInk = CharacterSpacingLayout.Configure(Reader, foreground, appearance.FontSize, spacing);
         document.Background = Brushes.Transparent;
-        document.PagePadding = _transparentTextMode ? new Thickness(12, 8, 12, 8) : new Thickness(36, 28, 36, 36);
+        _singleLine = _transparentTextMode && appearance.SingleLine;
+        UpdateReadingInsets(document, appearance, chapter);
         document.ColumnGap = 42;
-        document.LineHeight = appearance.FontSize * appearance.LineHeight;
+        document.LineHeight = _singleLine ? Math.Ceiling(appearance.FontSize * Math.Max(1.4, appearance.LineHeight))
+            : appearance.FontSize * appearance.LineHeight;
+        Reader.Height = _singleLine ? document.LineHeight : double.NaN;
+        Reader.VerticalAlignment = _singleLine ? VerticalAlignment.Center : VerticalAlignment.Stretch;
         document.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         document.TextAlignment = TextAlignment.Left;
         var existingParagraphs = document.Blocks.OfType<Paragraph>().ToArray();
@@ -628,6 +827,15 @@ public partial class ReaderView : System.Windows.Controls.UserControl
                 paragraph.Margin = new Thickness(18, 0, 0, appearance.ParagraphSpacing / 2);
             }
 
+            if (blockIndex == 1 && !_transparentTextMode && block.Kind is StyledBlockKind.Heading1 or StyledBlockKind.Heading2 or StyledBlockKind.Heading3)
+                paragraph.TextAlignment = TextAlignment.Center;
+            if (_singleLine)
+            {
+                paragraph.Margin = new Thickness(0);
+                paragraph.FontSize = appearance.FontSize;
+                paragraph.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            }
+
             if (!sameChapter)
             {
                 foreach (var span in block.Spans)
@@ -643,7 +851,19 @@ public partial class ReaderView : System.Windows.Controls.UserControl
             }
             var textRuns = paragraph.Inlines.OfType<Run>().Skip(block.Kind == StyledBlockKind.ListItem ? 1 : 0);
             foreach (var (run, span) in textRuns.Zip(block.Spans))
+            {
                 run.FontWeight = span.Bold ? FontWeight.FromOpenTypeWeight(Math.Max(700, appearance.FontWeight)) : paragraph.FontWeight;
+                if (spacing != 0 && paragraph.FontSize == appearance.FontSize)
+                {
+                    run.FontSize = appearance.FontSize + spacing;
+                    run.Foreground = cellInk;
+                }
+                else if (run.ReadLocalValue(TextElement.FontSizeProperty) != DependencyProperty.UnsetValue)
+                {
+                    run.ClearValue(TextElement.FontSizeProperty);
+                    run.ClearValue(TextElement.ForegroundProperty);
+                }
+            }
         }
 
         if (!sameChapter)
@@ -658,7 +878,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
                 viewModel.StatusMessage = "当前字体未覆盖本章样本中的部分文字，系统将使用替代字形；可重新匹配字体。";
             Reader.Document = document;
         }
-        Reader.ViewingMode = appearance.ViewMode == ReaderViewMode.Page ? FlowDocumentReaderViewingMode.Page : FlowDocumentReaderViewingMode.Scroll;
+        Reader.ViewingMode = !_singleLine && appearance.ViewMode == ReaderViewMode.Page ? FlowDocumentReaderViewingMode.Page : FlowDocumentReaderViewingMode.Scroll;
         if (sameChapter)
         {
             if (position is not null && _preservingPosition == 0) SchedulePositionRestore(position);
@@ -708,7 +928,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         var overSidePanel = SidePanelVisible && point.X <= SideColumn.ActualWidth;
         var nearChrome = point.Y <= 54 || point.Y >= ActualHeight - 42
             || ToolbarPanel.IsMouseOver || ReaderFooterPanel.IsMouseOver || overSidePanel;
-        if (nearChrome)
+        if (nearChrome || HoldChrome)
         {
             _chromeHideTimer.Stop();
             SetReaderChromeVisible(true);
@@ -721,7 +941,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
 
     private void Root_OnMouseLeave(object sender, System.Windows.Input.MouseEventArgs args)
     {
-        if (_moreMenu?.IsOpen == true) return;
+        if (HoldChrome) return;
         if (!_readingMode)
         {
             return;
@@ -733,10 +953,11 @@ public partial class ReaderView : System.Windows.Controls.UserControl
 
     private void Root_OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs args)
     {
+        if (!IsVisible) TypePopup.IsOpen = false;
         if (!IsVisible && (Window.GetWindow(this) as MainWindow)?.IsFontSampling != true) PauseAutoReading();
         if (_readingMode && IsVisible)
         {
-            SetReaderChromeVisible(false, animate: false);
+            SetReaderChromeVisible(WideLayout, animate: false);
             ScheduleInteractionPreparation();
         }
     }
@@ -758,6 +979,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         _readerChromeVisible = visible;
 
         var version = ++_chromeAnimationVersion;
+        animate &= SystemParameters.ClientAreaAnimation;
         var duration = animate ? TimeSpan.FromMilliseconds(145) : TimeSpan.Zero;
         var easing = new QuadraticEase { EasingMode = EasingMode.EaseOut };
         var topTransform = (TranslateTransform)ToolbarPanel.RenderTransform;
@@ -824,13 +1046,17 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         }
     }
 
+    private void SubmitSearch()
+    {
+        if (DataContext is WorkspaceViewModel viewModel && viewModel.SearchCommand.CanExecute(null))
+            viewModel.SearchCommand.Execute(null);
+    }
+
     private void SideSearchInput_OnKeyDown(object sender, System.Windows.Input.KeyEventArgs args)
     {
-        if (args.Key == System.Windows.Input.Key.Enter && DataContext is WorkspaceViewModel viewModel)
-        {
-            viewModel.SearchCommand.Execute(null);
-            args.Handled = true;
-        }
+        if (args.Key != System.Windows.Input.Key.Enter) return;
+        args.Handled = true;
+        SubmitSearch();
     }
 
     private void ClearSearchButton_OnClick(object sender, RoutedEventArgs args)
@@ -838,48 +1064,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         if (DataContext is WorkspaceViewModel viewModel)
         {
             viewModel.SearchQuery = string.Empty;
-            viewModel.SearchResults.Clear();
             SideSearchInput.Focus();
-        }
-    }
-
-    private void SearchResultText_OnLoaded(object sender, RoutedEventArgs args)
-    {
-        if (sender is not TextBlock textBlock || textBlock.DataContext is not SearchResult result
-            || DataContext is not WorkspaceViewModel viewModel)
-        {
-            return;
-        }
-
-        textBlock.Inlines.Clear();
-        var query = viewModel.SearchQuery.Trim();
-        if (query.Length == 0)
-        {
-            textBlock.Inlines.Add(new Run(result.Context));
-            return;
-        }
-
-        var offset = 0;
-        while (offset < result.Context.Length)
-        {
-            var match = result.Context.IndexOf(query, offset, StringComparison.CurrentCultureIgnoreCase);
-            if (match < 0)
-            {
-                textBlock.Inlines.Add(new Run(result.Context[offset..]));
-                break;
-            }
-
-            if (match > offset)
-            {
-                textBlock.Inlines.Add(new Run(result.Context[offset..match]));
-            }
-
-            textBlock.Inlines.Add(new Run(result.Context.Substring(match, query.Length))
-            {
-                Foreground = Brushes.IndianRed,
-                FontWeight = FontWeights.SemiBold
-            });
-            offset = match + query.Length;
         }
     }
 
@@ -889,7 +1074,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         {
             mainWindow.ToggleMaximizeWindow();
         }
-        else if (args.ButtonState == System.Windows.Input.MouseButtonState.Pressed)
+        else if (args.ButtonState == System.Windows.Input.MouseButtonState.Pressed && DataContext is not WorkspaceViewModel { IsFullScreen: true })
         {
             Window.GetWindow(this)?.DragMove();
         }
@@ -944,6 +1129,8 @@ public partial class ReaderView : System.Windows.Controls.UserControl
                 {
                     await viewModel.TurnChapterPageAsync(forward);
                 }
+                else if (_singleLine) _scrollViewer.ScrollToVerticalOffset(
+                    _scrollViewer.VerticalOffset + (forward ? Reader.Height : -Reader.Height));
                 else if (forward) _scrollViewer.PageDown();
                 else _scrollViewer.PageUp();
             }
@@ -962,7 +1149,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
             return;
         // Leave normal scroll gestures alone; only intercept chapter boundaries or paged reading.
         var forward = args.Delta < 0;
-        if (Reader.ViewingMode == FlowDocumentReaderViewingMode.Page)
+        if (_singleLine || Reader.ViewingMode == FlowDocumentReaderViewingMode.Page)
         {
             args.Handled = true;
             await TurnPageAsync(forward);
@@ -1032,6 +1219,10 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         {
             switch (item.Tag)
             {
+                case "Chapters": item.Visibility = PreviousChapterButton.Visibility == Visibility.Visible
+                    ? Visibility.Collapsed : Visibility.Visible; break;
+                case "History": item.Visibility = UndoNavigationButton.Visibility == Visibility.Visible
+                    ? Visibility.Collapsed : Visibility.Visible; break;
                 case "Page": item.IsChecked = workspace.Settings.Appearance.ViewMode == ReaderViewMode.Page; break;
                 case "Scroll": item.IsChecked = workspace.Settings.Appearance.ViewMode == ReaderViewMode.Scroll; break;
                 case "Theme": item.Header = workspace.ThemeToolTip; break;
@@ -1039,7 +1230,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
                 case "Bookmark": item.Header = workspace.BookmarkToolTip; break;
                 case "AutoRead": item.Header = _autoReading ? "暂停自动阅读" : "开始自动阅读"; break;
                 case "Transparent": item.Header = $"纯文字透明模式（{workspace.Settings.Shortcuts.TransparentTextMode}）"; break;
-                case "MatchFont": item.Header = $"截图匹配字体与行距（{workspace.MatchFontHotkeyText}）"; break;
+                case "MatchFont": item.Header = $"截图匹配排版（{workspace.MatchFontHotkeyText}）"; break;
             }
         }
     }
@@ -1047,7 +1238,7 @@ public partial class ReaderView : System.Windows.Controls.UserControl
     // Build without opening a popup; a null host permits detached menu-layout tests.
     private ContextMenu CreateReaderMoreMenu(WorkspaceViewModel workspace, MainWindow? window)
     {
-        var menu = new ContextMenu { PlacementTarget = ReaderMoreButton };
+        var menu = new ContextMenu { PlacementTarget = ReaderMoreButton, Placement = PlacementMode.Bottom };
         MainWindow? Host() => window ?? Window.GetWindow(this) as MainWindow;
         void ActionItem(string text, Action action, string? tag = null)
         {
@@ -1062,6 +1253,17 @@ public partial class ReaderView : System.Windows.Controls.UserControl
             menu.Items.Add(item);
         }
         AsyncItem("返回书架", () => workspace.NavigateCommand.ExecuteAsync("Library"));
+        void CollapsedAction(string header, string group, ICommand command, string? enabled = null)
+        {
+            var item = new MenuItem { Header = header, Command = command, Tag = group };
+            if (enabled is not null)
+                item.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding(enabled) { Source = workspace });
+            menu.Items.Add(item);
+        }
+        CollapsedAction("上一章", "Chapters", workspace.PreviousChapterCommand);
+        CollapsedAction("下一章", "Chapters", workspace.NextChapterCommand);
+        CollapsedAction("撤回跳转", "History", workspace.UndoNavigationCommand, nameof(workspace.CanUndoNavigation));
+        CollapsedAction("重做跳转", "History", workspace.RedoNavigationCommand, nameof(workspace.CanRedoNavigation));
         AsyncItem("分页阅读", () => workspace.SetReadingViewModeAsync(ReaderViewMode.Page), workspace.Settings.Appearance.ViewMode == ReaderViewMode.Page, "Page");
         AsyncItem("滚动阅读", () => workspace.SetReadingViewModeAsync(ReaderViewMode.Scroll), workspace.Settings.Appearance.ViewMode == ReaderViewMode.Scroll, "Scroll");
         ActionItem(workspace.ThemeToolTip, () => workspace.ToggleDarkThemeCommand.Execute(null), "Theme");
@@ -1070,7 +1272,9 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         ActionItem(_autoReading ? "暂停自动阅读" : "开始自动阅读", () => SetAutoReading(!_autoReading), "AutoRead");
         menu.Items.Add(new Separator());
         AsyncItem($"纯文字透明模式（{workspace.Settings.Shortcuts.TransparentTextMode}）", () => Host()?.RequestTransparentTextModeAsync() ?? Task.CompletedTask, tag: "Transparent");
-        AsyncItem($"截图匹配字体与行距（{workspace.MatchFontHotkeyText}）", () => Host()?.RequestFontMatchRegionAsync() ?? Task.CompletedTask, tag: "MatchFont");
+        AsyncItem($"截图匹配排版（{workspace.MatchFontHotkeyText}）", () => Host()?.RequestFontMatchRegionAsync() ?? Task.CompletedTask, tag: "MatchFont");
+        ActionItem("阅读排版", () => TypeButton_OnClick(this, new RoutedEventArgs()));
+        AsyncItem("阅读设置", () => workspace.NavigateCommand.ExecuteAsync("Settings"));
         AsyncItem("操作指南", () => Host()?.OpenOperationGuideAsync() ?? Task.CompletedTask);
         menu.Items.Add(new Separator());
         ActionItem("最小化", () => Host()?.MinimizeWindow());
@@ -1108,6 +1312,16 @@ public partial class ReaderView : System.Windows.Controls.UserControl
         if (viewModel.CurrentPage != PageKind.Reader || Window.GetWindow(this)?.IsVisible == false)
         {
             PauseAutoReading();
+            return;
+        }
+
+        if (_singleLine)
+        {
+            if ((DateTime.UtcNow - _lastPageAdvance).TotalSeconds >= viewModel.Settings.AutoRead.PageIntervalSeconds)
+            {
+                _lastPageAdvance = DateTime.UtcNow;
+                await NextPageAsync();
+            }
             return;
         }
 

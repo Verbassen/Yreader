@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
-    [string]$Version = '1.3.0',
+    [string]$Version = '1.7.0',
     [switch]$SkipInstaller,
     [switch]$Offline
 )

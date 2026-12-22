@@ -20,11 +20,13 @@ public sealed record ReadingFontStyle(string Family, string? AssetId, double Siz
 
 /// <summary>An asynchronous result is valid only for the book and style the user confirmed.</summary>
 public sealed class FontMatchIntent(Guid? bookId, ReadingFontStyle originalStyle, double? originalLineHeight = null,
-    bool initiallyBossHidden = false)
+    bool initiallyBossHidden = false, double? originalCharacterSpacing = null)
 {
     public bool IsCancelled { get; private set; }
     public void Cancel() => IsCancelled = true;
-    public bool CanApply(Guid? currentBookId, ReadingFontStyle currentStyle, bool bossHidden, double? currentLineHeight = null) =>
+    public bool CanApply(Guid? currentBookId, ReadingFontStyle currentStyle, bool bossHidden, double? currentLineHeight = null,
+        double? currentCharacterSpacing = null) =>
         !IsCancelled && bossHidden == initiallyBossHidden && bookId == currentBookId && originalStyle == currentStyle
-        && (originalLineHeight is null || originalLineHeight == currentLineHeight);
+        && (originalLineHeight is null || originalLineHeight == currentLineHeight)
+        && (originalCharacterSpacing is null || originalCharacterSpacing == currentCharacterSpacing);
 }

@@ -11,6 +11,29 @@ public static class FontSampleText
     public static string LettersOnly(string value) => string.Concat(Elements(value).Where(IsLetterElement));
     public static bool IsLatin(string value) => value.EnumerateRunes().Any(r => r.IsAscii && Rune.IsLetter(r));
 
+    // Windows OCR separates every Chinese character with an ASCII space in OcrLine.Text.
+    public static string NormalizeOcrText(string text)
+    {
+        if (!text.Contains(' ')) return text;
+        var result = new StringBuilder(text.Length);
+        var previous = default(Rune);
+        var spaces = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (rune.Value == ' ') { spaces++; continue; }
+            if (spaces > 0 && !(IsCjk(previous) && IsCjk(rune))
+                && !(Rune.IsDigit(previous) && rune.Value is '.' or '．' or '、'))
+                result.Append(' ', spaces);
+            result.Append(rune);
+            previous = rune;
+            spaces = 0;
+        }
+        return result.Append(' ', spaces).ToString();
+
+        static bool IsCjk(Rune r) => FontFallback.IsChinese(r)
+            || r.IsBmp && "，。．·！？、：；“”‘’（）《》〈〉【】「」『』…—".Contains((char)r.Value);
+    }
+
     public static IReadOnlyList<SampleWord> FilterWord(FontSample sample, SampleWord word)
     {
         var elements = Elements(word.Text);
@@ -59,17 +82,29 @@ public static class FontSampleText
         foreach (var line in lines)
         {
             var current = new List<SampleWord>();
-            foreach (var word in line.SelectMany(word => FilterWord(sample, word)))
+            // Preview everything between the first and last matched letters, including
+            // punctuation. Only letter crops participate in visual font comparison.
+            var text = string.Join(' ', line.Select(word => word.Text));
+            int offset = 0, start = 0, end = 0;
+            foreach (var source in line)
             {
-                if (current.Count > 0)
+                var search = offset;
+                foreach (var word in FilterWord(sample, source))
                 {
-                    var previous = current[^1];
-                    if (Math.Abs(word.Bounds.Height - previous.Bounds.Height) > Math.Max(3, previous.Bounds.Height * .23)
-                        || IsLatin(previous.Text) != IsLatin(word.Text)
-                        || word.Bounds.X - previous.Bounds.X - previous.Bounds.Width > previous.Bounds.Height * 2.2)
-                        Flush();
+                    if (current.Count > 0)
+                    {
+                        var previous = current[^1];
+                        if (Math.Abs(word.Bounds.Height - previous.Bounds.Height) > Math.Max(3, previous.Bounds.Height * .23)
+                            || IsLatin(previous.Text) != IsLatin(word.Text)
+                            || word.Bounds.X - previous.Bounds.X - previous.Bounds.Width > previous.Bounds.Height * 2.2)
+                            Flush();
+                    }
+                    var index = text.IndexOf(word.Text, search, StringComparison.Ordinal);
+                    if (current.Count == 0) start = index;
+                    search = end = index + word.Text.Length;
+                    current.Add(word);
                 }
-                current.Add(word);
+                offset += source.Text.Length + 1;
             }
             Flush();
             void Flush()
@@ -77,14 +112,7 @@ public static class FontSampleText
                 if (current.Count == 0) return;
                 var left = current.Min(w => w.Bounds.X); var top = current.Min(w => w.Bounds.Y);
                 var right = current.Max(w => w.Bounds.X + w.Bounds.Width); var bottom = current.Max(w => w.Bounds.Y + w.Bounds.Height);
-                var text = new StringBuilder();
-                SampleWord? previous = null;
-                foreach (var word in current)
-                {
-                    if (previous is not null && (IsLatin(word.Text) || word.Bounds.X - previous.Bounds.X - previous.Bounds.Width > 3)) text.Append(' ');
-                    text.Append(word.Text); previous = word;
-                }
-                result.Add(new(text.ToString(), new(left, top, right - left, bottom - top), current.ToArray()));
+                result.Add(new(NormalizeOcrText(text[start..end]), new(left, top, right - left, bottom - top), current.ToArray()));
                 current.Clear();
             }
         }

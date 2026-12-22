@@ -6,12 +6,12 @@
     <Color x:Key="Steel600">#4F789F</Color>
     <Color x:Key="Steel500">#648EB5</Color>
     <Color x:Key="Steel100">#E1E4E7</Color>
-    <Color x:Key="Surface">#F0F1F3</Color>
-    <Color x:Key="Panel">#E5E7E9</Color>
-    <Color x:Key="Input">#F9FAFB</Color>
-    <Color x:Key="BorderColor">#D3D7DB</Color>
-    <Color x:Key="TextPrimary">#243247</Color>
-    <Color x:Key="TextSecondary">#67758A</Color>
+    <Color x:Key="Surface">#FFFFFF</Color>
+    <Color x:Key="Panel">#F2F5F8</Color>
+    <Color x:Key="Input">#FFFFFF</Color>
+    <Color x:Key="BorderColor">#DCE3E9</Color>
+    <Color x:Key="TextPrimary">#1B2834</Color>
+    <Color x:Key="TextSecondary">#5D6D7B</Color>
     <Color x:Key="Danger">#B74A4A</Color>
 
     <SolidColorBrush x:Key="Navy900Brush" Color="{DynamicResource Navy900}" />
@@ -29,5 +29,9 @@
     <SolidColorBrush x:Key="HoverOverlayBrush" Color="#0C000000" po:Freeze="False" />
     <SolidColorBrush x:Key="SelectionOverlayBrush" Color="#14000000" po:Freeze="False" />
     <SolidColorBrush x:Key="NavigationSelectionBrush" Color="#12000000" po:Freeze="False" />
-    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource Danger}" />
+    <SolidColorBrush x:Key="ActionBrush" Color="#305C84" po:Freeze="False" />
+    <SolidColorBrush x:Key="ActionTextBrush" Color="White" po:Freeze="False" />
+    <SolidColorBrush x:Key="TintBrush" Color="#E0EBF5" po:Freeze="False" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#5D6D7B" po:Freeze="False" />
+    <SolidColorBrush x:Key="DangerBrush" Color="{DynamicResource Danger}" po:Freeze="False" />
 </ResourceDictionary>

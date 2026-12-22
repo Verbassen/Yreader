@@ -419,6 +419,103 @@ public sealed class FontMatchTests
         finally { card.Close(); }
     }
 
+    internal static void VerifyFontSearch()
+    {
+        var card = new FontMatchWindow { Left = -20000, Top = -20000 };
+        var original = new ReaderFont("SimSun", "宋体", "SimSun", true);
+        var local = new ReaderFont("Microsoft YaHei", "微软雅黑", "Microsoft YaHei", true);
+        var sans = new ReaderFont("sans", "思源黑体", "Source Han Sans SC", false, "sans");
+        var serif = new ReaderFont("serif", "思源宋体", "Source Han Serif SC", false, "serif");
+        var reported = new ReaderFont("reported", "示例字体", "Fixture Original", false);
+        var changes = 0;
+        var applies = 0;
+        try
+        {
+            card.SetCandidates([new(original, 22, 0, false), new(reported, 22, 0, true)],
+                [original, local, sans, serif], reported.Family);
+            card.SetReady("请对照", true, false);
+            card.ChoiceChanged += () => changes++;
+            card.ApplyRequested += () => applies++;
+            card.Show();
+            Pump();
+            var picker = Assert.IsType<FontChoicePicker>(card.FindName("_fonts"));
+            var search = Assert.IsType<TextBox>(picker.FindName("Search"));
+            var results = Assert.IsType<ListBox>(picker.FindName("Results"));
+            IEnumerable<ReaderFont> Matches() => results.Items.Cast<FontChoice>().Select(item => item.Font);
+            void Press(Key key)
+            {
+                var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(search)!, 0, key)
+                    { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                search.RaiseEvent(args);
+                Pump();
+                Assert.True(args.Handled);
+            }
+
+            picker.Open();
+            Pump();
+            Assert.True(picker.IsOpen);
+            Assert.Equal(new[] { original, reported, local, sans, serif }, Matches());
+            search.Text = " 微 软 ";
+            Assert.Equal(local, Assert.Single(Matches()));
+            search.Text = "oSoFt YaH";
+            Assert.Equal(local, Assert.Single(Matches()));
+            search.Text = "fixture";
+            Assert.Equal(reported, Assert.Single(Matches()));
+            search.Text = "不匹配的名称";
+            Assert.Empty(Matches());
+            Assert.Contains("未找到", Assert.IsType<TextBlock>(picker.FindName("Hint")).Text);
+            Press(Key.Enter);
+            Assert.True(picker.IsOpen);
+            Assert.IsType<Button>(picker.FindName("Clear")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(search.Text);
+            Assert.Equal(new[] { original, reported, local, sans, serif }, Matches());
+
+            search.Text = "sourceHAN";
+            Assert.Equal(new[] { sans, serif }, Matches());
+            Press(Key.Down);
+            Assert.Equal(serif, Assert.IsType<FontChoice>(results.SelectedItem).Font);
+            Press(Key.Up);
+            Assert.Equal(sans, Assert.IsType<FontChoice>(results.SelectedItem).Font);
+            Press(Key.Escape);
+            Assert.False(picker.IsOpen);
+            Assert.True(card.IsVisible);
+            Assert.Equal(original, card.SelectedFont);
+            Assert.Equal(0, changes);
+            Assert.Equal(0, applies);
+
+            picker.Open();
+            Pump();
+            search.Text = "思源黑";
+            Press(Key.Enter);
+            Assert.False(picker.IsOpen);
+            Assert.Equal(sans, card.SelectedFont);
+            Assert.Equal(1, changes);
+            Assert.Equal(0, applies);
+            Assert.Equal(reported.Family, card.ReportedFamily);
+            card.ReplaceDownloadedFont(sans with { Available = true });
+            picker.Open();
+            Pump();
+            search.Text = "hanSans";
+            Assert.True(Assert.Single(Matches()).Available);
+
+            // A stale Popup.Closed from the previous selection must not clear the new result list.
+            picker.Dismiss();
+            card.SetCandidates([new(local, 18, 0, false)], [original, local]);
+            picker.Open();
+            Pump();
+            Assert.Empty(search.Text);
+            Assert.Equal(new[] { local, original }, Matches());
+            Assert.Equal(local, card.SelectedFont);
+            card.Hide();
+            Pump();
+            Assert.False(picker.IsOpen);
+            Assert.Equal(0, applies);
+        }
+        finally { card.Close(); }
+
+        void Pump() => card.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+    }
+
     internal static void VerifyFontChoiceAndFallbackCard()
     {
         var card = new FontMatchWindow();
@@ -452,22 +549,24 @@ public sealed class FontMatchTests
             Assert.Equal("仅应用字号", card.PrimaryText);
 
             card.SetCandidates([new(local, 18, .3, false)], [local]);
-            var checks = ((StackPanel)((Border)card.Content).Child).Children.OfType<StackPanel>()
-                .SelectMany(panel => panel.Children.OfType<CheckBox>()).ToArray();
-            checks[0].IsChecked = true;
+            Assert.IsType<CheckBox>(card.FindName("_applyFont")).IsChecked = true;
+            Assert.True(card.ApplyFont);
             card.ShowPreview(sample, group, new FontFamily("Arial"), 18, 1);
             var report = FontFallback.Inspect(new FontFamily("Arial"), "Example 中文正文测试内容");
             card.ShowCoverage(report);
             card.SetReady("当前选择：Arial · 替代字体，原字体未确认。\n" + report.Summary, true, false);
             var body = (Border)card.Content;
-            body.Measure(new Size(380, double.PositiveInfinity));
-            body.Arrange(new Rect(0, 0, 380, body.DesiredSize.Height));
-            body.UpdateLayout();
-            Assert.InRange(body.ActualHeight, 250, 700);
+            foreach (var width in new[] { 380d, card.Width })
+            {
+                body.Measure(new Size(width, double.PositiveInfinity));
+                body.Arrange(new Rect(0, 0, width, body.DesiredSize.Height));
+                body.UpdateLayout();
+                Assert.InRange(body.ActualHeight, 250, 700);
+            }
             if (Environment.GetEnvironmentVariable("YREADER_QA_OUTPUT") is { Length: > 0 } directory)
             {
                 Directory.CreateDirectory(directory);
-                var bitmap = new RenderTargetBitmap(380, (int)Math.Ceiling(body.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                var bitmap = new RenderTargetBitmap((int)Math.Ceiling(body.ActualWidth), (int)Math.Ceiling(body.ActualHeight), 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(body);
                 var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using var file = File.Create(Path.Combine(directory, "font-match-0.1.54.png")); encoder.Save(file);
@@ -513,9 +612,8 @@ public sealed class FontMatchTests
             Assert.NotEqual(missing.Family, workspace.ReadingFontStyle.Family);
 
             // A Latin choice with predominantly Chinese visible text is allowed with explicit fallback.
-            var checks = ((StackPanel)((Border)card.Content).Child).Children.OfType<StackPanel>()
-                .SelectMany(panel => panel.Children.OfType<CheckBox>()).ToArray();
-            checks[0].IsChecked = true;
+            Assert.IsType<CheckBox>(card.FindName("_applyFont")).IsChecked = true;
+            Assert.True(card.ApplyFont);
             card.SelectFont(local);
             Assert.True(card.CanApply);
             Assert.Contains("中文将使用备用字体", card.FeedbackText);

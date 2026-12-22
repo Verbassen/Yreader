@@ -21,6 +21,7 @@ public partial class WorkspaceViewModel : ObservableObject
     private readonly SemaphoreSlim _settingsWrite = new(1, 1);
     private readonly SemaphoreSlim _settingsApplyGate = new(1, 1);
     private CancellationTokenSource? _indexCancellation;
+    private Task<bool> _indexReady = Task.FromResult(true);
     private CancellationTokenSource? _settingsSaveCancellation;
     private readonly Stack<ReadingLocator> _navigationBack = new();
     private readonly Stack<ReadingLocator> _navigationForward = new();
@@ -166,6 +167,16 @@ public partial class WorkspaceViewModel : ObservableObject
     private string _searchQuery = string.Empty;
 
     [ObservableProperty]
+    private string _searchHint = string.Empty;
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        SearchCommand.Cancel();
+        SearchResults.Clear();
+        SearchHint = string.Empty;
+    }
+
+    [ObservableProperty]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -198,9 +209,33 @@ public partial class WorkspaceViewModel : ObservableObject
 
     public bool HasFilteredBooks => FilteredBooks.Count > 0;
 
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public async Task InitializeAsync(CancellationToken cancellationToken = default, bool resumeReading = true)
     {
         await RefreshLibraryAsync(cancellationToken);
+        if (!resumeReading || Settings.LastReading is not { } saved) return;
+
+        // Resume by identity, never by recency. Missing or damaged books must not
+        // prevent startup or cause a different book to be opened.
+        var book = Books.FirstOrDefault(item => item.Id == saved.BookId);
+        if (book is not { SourceAvailable: true })
+        {
+            Settings.LastReading = null;
+            StatusMessage = "上次阅读的书已不可用，请在书架重新定位源文件。";
+            return;
+        }
+
+        try
+        {
+            await OpenBookAsync(book);
+            if (CurrentPage == PageKind.Reader && CurrentChapter is not null) return;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            StatusMessage = $"无法恢复上次阅读：{ex.Message}";
+        }
+
+        Settings.LastReading = null;
+        CurrentPage = PageKind.Library;
     }
 
     [RelayCommand]
@@ -314,6 +349,7 @@ public partial class WorkspaceViewModel : ObservableObject
             _navigationBack.Clear();
             _navigationForward.Clear();
             NotifyNavigationAvailability();
+            SearchQuery = string.Empty;
             CurrentBook = book;
             CurrentDocument = _session.CurrentDocument;
             CurrentChapter = CurrentDocument?.Chapters.FirstOrDefault(chapter => chapter.Key == _session.CurrentLocator?.ChapterKey)
@@ -392,21 +428,45 @@ public partial class WorkspaceViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private async Task SearchAsync()
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task SearchAsync(CancellationToken cancellationToken)
     {
         SearchResults.Clear();
-        if (CurrentBook is null || string.IsNullOrWhiteSpace(SearchQuery))
+        var query = SearchQuery.Trim();
+        if (CurrentBook is not { } book || query.Length == 0)
         {
+            SearchHint = CurrentBook is null ? "请先打开一本书" : "请输入搜索内容";
             return;
         }
 
-        foreach (var result in await _index.SearchAsync(CurrentBook.Id, SearchQuery))
+        try
         {
-            SearchResults.Add(result);
+            // Opening a book rebuilds the index in one transaction. Wait for its commit
+            // without blocking input or reporting a temporary empty result.
+            if (!_indexReady.IsCompleted) SearchHint = "正在建立索引，完成后自动搜索…";
+            var ready = await _indexReady.WaitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!ready)
+            {
+                SearchHint = "索引创建失败，请重新打开书籍";
+                return;
+            }
+            SearchHint = "正在搜索…";
+            var results = await Task.Run(() => _index.SearchAsync(book.Id, query, cancellationToken: cancellationToken),
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var result in results) SearchResults.Add(result);
+            SearchHint = results.Count == 0 ? "未找到相关内容" : string.Empty;
+            if (results.Count > 0) StatusMessage = $"找到 {results.Count} 条结果";
         }
-
-        StatusMessage = $"找到 {SearchResults.Count} 条结果";
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Editing the query or switching books invalidates the previous response.
+        }
+        catch (Exception)
+        {
+            if (!cancellationToken.IsCancellationRequested) SearchHint = "搜索失败，请重试";
+        }
     }
 
     [RelayCommand]
@@ -697,6 +757,10 @@ public partial class WorkspaceViewModel : ObservableObject
                 Settings.EdgeHide = defaults.EdgeHide;
                 Settings.TransparentWindow = defaults.TransparentWindow;
                 Settings.LibrarySort = defaults.LibrarySort;
+                Settings.ShowBookCovers = defaults.ShowBookCovers;
+                Settings.LibraryGridView = defaults.LibraryGridView;
+                OnPropertyChanged(nameof(ShowBookCovers));
+                OnPropertyChanged(nameof(LibraryGridView));
                 Settings.CustomChapterRegex = defaults.CustomChapterRegex;
                 _edgeHideWasApplied = false;
             }
@@ -889,12 +953,16 @@ public partial class WorkspaceViewModel : ObservableObject
 
     public Task SaveProgressAsync(CancellationToken cancellationToken = default) => _session.SaveAsync(cancellationToken);
 
-    public async Task ShutdownAsync(CancellationToken cancellationToken = default)
+    public async Task ShutdownAsync(CancellationToken cancellationToken = default, int? visibleOffset = null)
     {
+        SearchCommand.Cancel();
         _indexCancellation?.Cancel();
         _settingsSaveCancellation?.Cancel();
         await SaveSettingsCoreAsync(cancellationToken);
-        await _session.SaveAsync(cancellationToken);
+        if (visibleOffset is { } offset && CurrentPage == PageKind.Reader && CurrentChapter is { } chapter)
+            await _session.MoveToAsync(chapter.Key, offset, cancellationToken);
+        else
+            await _session.SaveAsync(cancellationToken);
     }
 
     partial void OnLibraryQueryChanged(string value) => ApplyLibraryFilter();
@@ -924,14 +992,20 @@ public partial class WorkspaceViewModel : ObservableObject
 
         OnPropertyChanged(nameof(CanContinueReading));
         ContinueReadingCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(LastReadBook));
+        OnPropertyChanged(nameof(LastReadDescription));
 
         ApplyLibraryFilter();
+        if (ShelfSection == "书签" && CurrentPage == PageKind.Library)
+            await RefreshShelfBookmarksAsync(cancellationToken);
     }
 
     private void ApplyLibraryFilter()
     {
         var query = LibraryQuery.Trim();
         var items = Books.Where(book => string.IsNullOrEmpty(query) || book.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+        if (ShelfSection == "最近阅读")
+            items = items.Where(book => book.LastOpenedAt is not null).OrderByDescending(book => book.LastOpenedAt);
         items = LibraryFilter switch
         {
             "在读" => items.Where(book => book.Status == ReadingStatus.Reading),
@@ -939,6 +1013,7 @@ public partial class WorkspaceViewModel : ObservableObject
             "未开始" => items.Where(book => book.Status == ReadingStatus.NotStarted),
             "TXT" => items.Where(book => book.Format == BookFormat.Txt),
             "EPUB" => items.Where(book => book.Format == BookFormat.Epub),
+            "源文件不可用" => items.Where(book => !book.SourceAvailable),
             _ => items
         };
 
@@ -950,6 +1025,7 @@ public partial class WorkspaceViewModel : ObservableObject
 
         OnPropertyChanged(nameof(HasBooks));
         OnPropertyChanged(nameof(HasFilteredBooks));
+        FilterShelfBookmarks();
     }
 
     private async Task LoadBookmarksAsync(Guid bookId)
@@ -973,11 +1049,12 @@ public partial class WorkspaceViewModel : ObservableObject
         _indexCancellation = new CancellationTokenSource();
         var cancellationToken = _indexCancellation.Token;
         var progress = new Progress<double>(value => IndexProgress = value);
-        _ = Task.Run(async () =>
+        _indexReady = Task.Run(async () =>
         {
             try
             {
                 await _index.IndexAsync(bookId, document, progress, cancellationToken);
+                return true;
             }
             catch (OperationCanceledException)
             {
@@ -986,6 +1063,7 @@ public partial class WorkspaceViewModel : ObservableObject
             {
                 await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => StatusMessage = "全文索引创建失败，阅读不受影响");
             }
+            return false;
         }, cancellationToken);
     }
 
@@ -994,6 +1072,7 @@ public partial class WorkspaceViewModel : ObservableObject
         var appearance = Settings.Appearance;
         appearance.FontSize = ClampFinite(appearance.FontSize, FontMatchPolicy.MinimumSize, FontMatchPolicy.MaximumSize, 18);
         appearance.FontWeight = Math.Clamp(appearance.FontWeight, 100, 900);
+        appearance.CharacterSpacing = ClampFinite(appearance.CharacterSpacing, CharacterSpacingPolicy.Minimum, CharacterSpacingPolicy.Maximum, 0);
         appearance.LineHeight = ClampFinite(appearance.LineHeight, LineSpacingPolicy.MinimumMultiplier, LineSpacingPolicy.MaximumMultiplier, 1.65);
         appearance.ParagraphSpacing = ClampFinite(appearance.ParagraphSpacing, 0, 48, 8);
         appearance.BackgroundOpacity = ClampFinite(appearance.BackgroundOpacity, 0, 1, 1);
@@ -1013,6 +1092,11 @@ public partial class WorkspaceViewModel : ObservableObject
             accent: palette.Accent, accentHover: palette.AccentHover, track: palette.Track,
             primaryText: palette.PrimaryText, secondaryText: palette.SecondaryText,
             hoverOverlay: palette.HoverOverlay, selectionOverlay: palette.SelectionOverlay, navigationSelection: palette.NavigationSelection);
+        SetApplicationBrushColor("ActionBrush", palette.Action);
+        SetApplicationBrushColor("ActionTextBrush", palette.ActionText);
+        SetApplicationBrushColor("TintBrush", palette.Tint);
+        SetApplicationBrushColor("MutedBrush", palette.Muted);
+        SetApplicationBrushColor("DangerBrush", palette.Warning);
         SetApplicationBrushColor("ReaderChromeTextBrush", IsDarkTheme ? palette.PrimaryText : palette.SecondaryText);
     }
 

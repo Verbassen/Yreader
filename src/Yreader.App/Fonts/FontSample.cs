@@ -89,7 +89,7 @@ public sealed class FontSample
                     Math.Min(Width - Math.Max(0, (int)rect.X), (int)Math.Ceiling(rect.Width)),
                     Math.Min(Height - Math.Max(0, (int)rect.Y), (int)Math.Ceiling(rect.Height)));
                 if (bounds.Width < 2 || bounds.Height < 3 || string.IsNullOrWhiteSpace(word.Text)) continue;
-                words.Add(new(word.Text, bounds));
+                words.Add(new(FontSampleText.NormalizeOcrText(word.Text), bounds));
             }
             lines.Add(words);
             if (words.Count > 0)
@@ -98,7 +98,7 @@ public sealed class FontSample
                 var top = words.Min(word => word.Bounds.Y);
                 var right = words.Max(word => word.Bounds.X + word.Bounds.Width);
                 var bottom = words.Max(word => word.Bounds.Y + word.Bounds.Height);
-                textLines.Add(new(lines.Count - 1, line.Text, new(left, top, right - left, bottom - top), words.ToArray()));
+                textLines.Add(new(lines.Count - 1, FontSampleText.NormalizeOcrText(line.Text), new(left, top, right - left, bottom - top), words.ToArray()));
             }
         }
         Lines = textLines;

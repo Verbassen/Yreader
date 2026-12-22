@@ -8,6 +8,7 @@ using System.Windows;
 using Yreader.App.ViewModels;
 using Yreader.App.Windows;
 using Yreader.App.Fonts;
+using Yreader.Core.Services;
 
 namespace Yreader.App.Views;
 
@@ -27,6 +28,11 @@ public partial class SettingsView : System.Windows.Controls.UserControl
     public SettingsView()
     {
         InitializeComponent();
+        FrameworkElement[] headings =
+        [
+            ShelfHeading, AppearanceHeading, AutoReadHeading, EdgeHideHeading, WindowHeading, TransparentHeading, ShortcutsHeading
+        ];
+        SectionNavigator.Attach(SettingsScroll, SettingsTitle, SettingsLinks, index => headings[index]);
         Loaded += (_, _) =>
         {
             _isReady = true;
@@ -65,17 +71,22 @@ public partial class SettingsView : System.Windows.Controls.UserControl
 
                 textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
                 break;
-            case ToggleButton toggle:
+            case CheckBox toggle:
                 toggle.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateSource();
                 break;
             case ComboBox combo:
                 combo.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateSource();
                 break;
-            case RangeBase range:
+            case Slider range:
                 range.GetBindingExpression(RangeBase.ValueProperty)?.UpdateSource();
                 break;
+            default:
+                // Scroll bars and combo-box popups also bubble changes through this view.
+                return;
         }
 
+        if (ReferenceEquals(args.OriginalSource, ShowCoversOption)) return; // The cover property persists each change immediately.
+        RefreshTypeSample();
         _applyTimer.Stop();
         _applyTimer.Start();
     }
@@ -226,12 +237,44 @@ public partial class SettingsView : System.Windows.Controls.UserControl
         _observedWorkspace = DataContext as WorkspaceViewModel;
         if (_observedWorkspace is not null) _observedWorkspace.PropertyChanged += WorkspaceFeedbackChanged;
         UpdateShortcutFeedback();
+        RefreshTypeSample();
         _ = LoadFontChoicesAsync();
+    }
+
+    private void RefreshTypeSample()
+    {
+        if (_observedWorkspace is not { } workspace) return;
+        var style = workspace.Settings.Appearance;
+        var size = double.IsFinite(style.FontSize) ? Math.Clamp(style.FontSize, 6, 96) : 18;
+        var height = double.IsFinite(style.LineHeight) ? Math.Clamp(style.LineHeight, .5, 3) : 1.65;
+        var font = ReaderFontCatalog.Current.ResolveForReading(style);
+        var spacing = CharacterSpacingPolicy.IsSupported(style.CharacterSpacing) ? style.CharacterSpacing : 0;
+        var gap = double.IsFinite(style.ParagraphSpacing) ? Math.Clamp(style.ParagraphSpacing, 0, 80) : 0;
+        var preview = new System.Windows.Documents.FlowDocument
+        {
+            FontFamily = font, FontSize = size, FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(style.FontWeight, 100, 900)),
+            LineHeight = size * height, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, PagePadding = new Thickness(0),
+            Foreground = CharacterSpacingLayout.Configure(TypeSample, Foreground, size, spacing)
+        };
+        const string secondLine = "一列慢车穿过山谷，带来湿润的风。";
+        void AddSample(string text, double above) => preview.Blocks.Add(new System.Windows.Documents.Paragraph(new System.Windows.Documents.Run(text))
+        {
+            FontSize = size + spacing, Margin = new Thickness(0, above, 0, 0), TextIndent = 0
+        });
+        AddSample("早晨五点，站台的灯还亮着。", 0);
+        AddSample(secondLine, gap);
+        TypeSample.Width = preview.PageWidth = Math.Ceiling(secondLine.Length * (size + spacing)) + 2;
+        TypeSample.Height = Math.Ceiling(2 * size * height + gap) + 2;
+        TypeSample.Document = preview;
     }
 
     private void WorkspaceFeedbackChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(WorkspaceViewModel.Settings)) _ = LoadFontChoicesAsync();
+        if (args.PropertyName == nameof(WorkspaceViewModel.Settings))
+        {
+            RefreshTypeSample();
+            _ = LoadFontChoicesAsync();
+        }
         if (args.PropertyName is nameof(WorkspaceViewModel.SettingsFeedback) or nameof(WorkspaceViewModel.SettingsErrorField)
             or nameof(WorkspaceViewModel.SettingsFeedbackIsError)) UpdateShortcutFeedback();
     }
@@ -306,23 +349,21 @@ public partial class SettingsView : System.Windows.Controls.UserControl
         finally { _isReady = wasReady; button.IsEnabled = true; }
     }
 
-    private void SettingsScroll_OnSizeChanged(object sender, System.Windows.SizeChangedEventArgs args)
+    private void SettingsContent_OnSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        var contentWidth = Math.Max(280, Math.Min(1440, args.NewSize.Width - 56));
-        SettingsContent.Width = contentWidth;
-
-        var columns = contentWidth switch
+        if (!args.WidthChanged) return;
+        var columns = args.NewSize.Width switch
         {
-            >= 1180 => 4,
-            >= 820 => 3,
-            >= 540 => 2,
+            >= 800 => 4,
+            >= 570 => 3,
+            >= 380 => 2,
             _ => 1
         };
 
         AppearanceFields.Columns = columns;
         AutoReadFields.Columns = Math.Min(columns, 2);
-        EdgeHideFields.Columns = Math.Min(columns, 2);
-        GlobalShortcutFields.Columns = Math.Min(columns, 2);
+        EdgeHideFields.Columns = Math.Min(columns, 3);
+        GlobalShortcutFields.Columns = Math.Min(columns, 3);
         LocalShortcutFields.Columns = Math.Min(columns, 3);
     }
 }

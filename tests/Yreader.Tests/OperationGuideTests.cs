@@ -50,8 +50,10 @@ public sealed class OperationGuideTests
     public void Guide_is_split_into_findable_sections()
     {
         var sections = OperationGuide.Sections(new AppSettings());
-        Assert.Equal(new[] { "阅读与定位", "纯文字透明模式", "隐藏与安全恢复", "设置与快捷键" }, sections.Select(section => section.Title));
+        Assert.Equal(new[] { "阅读与定位", "纯文字透明模式", "隐藏与安全恢复", "字体匹配", "设置与快捷键" }, sections.Select(section => section.Title));
         Assert.All(sections, section => Assert.False(string.IsNullOrWhiteSpace(section.Text)));
+        Assert.Contains("Ctrl + F", sections.Single(section => section.Title == "字体匹配").Text);
+        Assert.Contains("书架外观", sections[0].Text);
     }
 
     [Fact]

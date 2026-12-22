@@ -18,6 +18,32 @@ namespace Yreader.Tests;
 [Collection("Font matching desktop")]
 public sealed class LineSpacingTests
 {
+    [Fact]
+    public void Match_can_apply_character_spacing_without_touching_other_fields()
+    {
+        var original = new ReadingMatchStyle(new("SimSun", null, 20), 1.65, 1);
+        var choice = new ReadingMatchStyle(new("Arial", null, 24, 700), 1.2, -.75);
+        Assert.Equal(original with { CharacterSpacing = -.75 }, original.SelectFrom(choice, ReadingMatchFields.CharacterSpacing));
+        Assert.Equal(choice, original.SelectFrom(choice, ReadingMatchFields.All));
+        Assert.Equal(original, original.SelectFrom(choice, ReadingMatchFields.None));
+        var intent = new FontMatchIntent(null, original.Font, 1.65, originalCharacterSpacing: 1);
+        Assert.True(intent.CanApply(null, original.Font, false, 1.65, 1));
+        Assert.False(intent.CanApply(null, original.Font, false, 1.65, .5));
+    }
+
+    [Theory]
+    [InlineData(36.5, 18, 2, .25)]
+    [InlineData(33.75, 24, 1.5, -1.5)]
+    [InlineData(26, 20, 1, 6)]
+    public void Horizontal_pitch_uses_the_final_size_and_reader_scale(double pitch, double size, double dpi, double expected)
+    {
+        Assert.True(CharacterSpacingPolicy.TryMatch(pitch, size, dpi, out var gap));
+        Assert.Equal(expected, gap);
+        Assert.False(CharacterSpacingPolicy.TryMatch(pitch, size, 0, out _));
+        Assert.False(CharacterSpacingPolicy.TryMatch(double.NaN, size, dpi, out _));
+        Assert.False(CharacterSpacingPolicy.TryMatch(95, size, dpi, out _));
+    }
+
     [Theory]
     [InlineData(30, 20, 1, 1.5)]
     [InlineData(45, 30, 1, 1.5)] // Source application zooms to 150%.
@@ -130,6 +156,12 @@ public sealed class LineSpacingTests
         Assert.Equal(fail ? previous.LineHeight : .8, settings.Appearance.LineHeight);
         Assert.Equal(17, settings.Appearance.ParagraphSpacing);
         Assert.Equal(1, store.Saves);
+        var before = workspace.ReadingMatchStyle;
+        var track = chosen with { CharacterSpacing = 1.25 };
+        Assert.Equal(!fail, workspace.ApplyMatchedStyleAsync(track, ReadingMatchFields.CharacterSpacing).GetAwaiter().GetResult());
+        Assert.Equal(before with { CharacterSpacing = fail ? 0 : 1.25 }, workspace.ReadingMatchStyle);
+        Assert.False(workspace.ApplyMatchedStyleAsync(track with { CharacterSpacing = double.NaN }, ReadingMatchFields.CharacterSpacing).GetAwaiter().GetResult());
+        Assert.Equal(2, store.Saves);
     }
 
     internal static void VerifyControllerSpacing()
@@ -221,6 +253,30 @@ public sealed class LineSpacingTests
             Assert.Equal(400, settings.Appearance.FontWeight);
             Assert.Equal(23, settings.Appearance.ParagraphSpacing);
             Assert.Equal(8, store.Saves);
+            var pitchInput = Assert.IsType<TextBox>(card.FindName("_characterSpacing"));
+            pitchInput.Text = 1.25.ToString(CultureInfo.CurrentCulture);
+            card.SetApplicationFields(ReadingMatchFields.CharacterSpacing);
+            Assert.Equal("仅应用字距", card.PrimaryText);
+            Assert.True(card.CanApply, card.FeedbackText);
+            var beforeSpacing = workspace.ReadingMatchStyle;
+            ((Task)Invoke("ApplyAsync")!).GetAwaiter().GetResult();
+            Assert.Equal(beforeSpacing with { CharacterSpacing = 1.25 }, workspace.ReadingMatchStyle);
+            ((Task)Invoke("UndoAsync")!).GetAwaiter().GetResult();
+            Assert.Equal(beforeSpacing, workspace.ReadingMatchStyle);
+            pitchInput.Text = "999";
+            Invoke("RefreshChoice");
+            Assert.False(card.CanApply);
+            Assert.Contains("字距", card.FeedbackText);
+            card.SelectSizeOnly();
+            Assert.Equal(ReadingMatchFields.Size, card.SelectedFields);
+            card.SetCharacterPitch(21.5 * dpi);
+            card.SetApplicationFields(ReadingMatchFields.CharacterSpacing);
+            Assert.Equal(1.5, card.SelectedCharacterSpacing, 2);
+            Assert.True(card.CanApply, card.FeedbackText);
+            ((Task)Invoke("ApplyAsync")!).GetAwaiter().GetResult();
+            Assert.Equal(beforeSpacing with { CharacterSpacing = 1.5 }, workspace.ReadingMatchStyle);
+            ((Task)Invoke("UndoAsync")!).GetAwaiter().GetResult();
+            Assert.Equal(beforeSpacing, workspace.ReadingMatchStyle);
             RenderCardQa();
         }
         finally
@@ -239,29 +295,40 @@ public sealed class LineSpacingTests
         if (string.IsNullOrWhiteSpace(output)) return;
         Directory.CreateDirectory(output);
         const string text = "春天的阳光落在窗前，今天适合安静阅读。";
-        var sample = RenderSample(1);
-        var lines = Enumerable.Range(0, 4).Select(index => new SampleTextLine(index, text, new(12, 12 + index * 36, 520, 28),
-            [new(text, new(12, 12 + index * 36, 520, 28))])).ToArray();
+        var card = new FontMatchWindow();
+        var dpi = VisualTreeHelper.GetDpi(card).DpiScaleY;
+        var sample = RenderSample(dpi);
+        var lines = Enumerable.Range(0, 4).Select(index =>
+        {
+            var bounds = new Int32Rect((int)(12 * dpi), (int)((12 + index * 36) * dpi), (int)(380 * dpi), (int)(28 * dpi));
+            return new SampleTextLine(index, text, bounds, [new(text, bounds)]);
+        }).ToArray();
         var group = new FontTextGroup(text, lines[1].Bounds, lines[1].Words);
         var font = new ReaderFont("Microsoft YaHei", "微软雅黑", "Microsoft YaHei", true);
-        var card = new FontMatchWindow();
         try
         {
             card.SetGroups([group], group);
             card.SetCandidates([new(font, 20, 0, false)], [font], "Microsoft YaHei");
             card.SetSpacingEstimate(LineSpacingMatcher.Estimate(sample, lines, group));
-            card.SetApplicationFields(ReadingMatchFields.LineHeight);
-            card.ShowPreview(sample, group, new FontFamily(font.Family), 20, 1);
-            card.RefreshSpacingPreview(sample, new FontFamily(font.Family), 20, 1, 1.65);
-            card.SetReady("仅匹配行距，字体、字号和段距保持原值。", true, false);
+            card.SetCharacterPitch(20 * dpi);
+            card.SetSize(19.5);
+            card.SetApplicationFields(ReadingMatchFields.Size | ReadingMatchFields.LineHeight | ReadingMatchFields.CharacterSpacing);
+            card.ShowPreview(sample, group, new FontFamily(font.Family), 19.5, dpi);
+            card.RefreshSpacingPreview(sample, new FontFamily(font.Family), 19.5, dpi, 1.65);
+            Assert.Equal(.5, card.SelectedCharacterSpacing);
+            card.SetReady("仅应用所选样式，字体、粗细和段距保持原值。", true, false);
             var body = (StackPanel)((Border)card.Content).Child;
             var comparison = body.Children.OfType<Expander>().Single(expander => expander.Header.ToString()!.Contains("四行"));
             comparison.IsExpanded = true;
             var surface = (FrameworkElement)card.Content;
-            surface.Measure(new Size(380, double.PositiveInfinity));
-            surface.Arrange(new Rect(0, 0, 380, surface.DesiredSize.Height)); surface.UpdateLayout();
-            var dpi = VisualTreeHelper.GetDpi(card).DpiScaleY;
-            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(380 * dpi), (int)Math.Ceiling(surface.ActualHeight * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
+            surface.Measure(new Size(card.Width, double.PositiveInfinity));
+            surface.Arrange(new Rect(0, 0, card.Width, surface.DesiredSize.Height)); surface.UpdateLayout();
+            Assert.Equal("字中心距 " + (20 * dpi).ToString("0.##", CultureInfo.CurrentCulture) + " px",
+                ((TextBlock)card.FindName("PreviewMetric")).Text.Split("    ")[0]);
+            var leftGuide = (System.Windows.Shapes.Line)((Canvas)card.FindName("SourceRules")).Children[0];
+            var rightGuide = (System.Windows.Shapes.Line)((Canvas)card.FindName("PreviewRules")).Children[0];
+            Assert.InRange(Math.Abs(leftGuide.Y1 - rightGuide.Y1), 0, .1);
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(surface.ActualWidth * dpi), (int)Math.Ceiling(surface.ActualHeight * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
             bitmap.Render(surface);
             var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
             var version = typeof(FontMatchWindow).Assembly.GetName().Version!.ToString(3);
